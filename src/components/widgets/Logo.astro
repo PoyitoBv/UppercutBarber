@@ -1,0 +1,46 @@
+---
+interface Props {
+  mode?: 'compact' | 'large';
+}
+
+const { mode = 'compact' } = Astro.props;
+---
+
+<a class:list={['logo', `logo--${mode}`]} href="#hero" aria-label="M1 Barber, back to top">
+  <span aria-hidden="true">M1</span>
+  <span class="logo__star" aria-hidden="true">★</span>
+  <span aria-hidden="true">BARBER</span>
+</a>
+
+<style>
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.65em;
+    color: var(--color-foreground);
+    font-family: var(--serif);
+    font-weight: 650;
+    line-height: 1;
+    text-decoration: none;
+  }
+
+  .logo--compact {
+    font-size: 1.12rem;
+    letter-spacing: 0.11em;
+  }
+
+  .logo__star {
+    color: var(--color-primary);
+    font-size: 0.65em;
+  }
+
+  .logo--large {
+    gap: 0.38em;
+    color: var(--color-primary);
+    font-size: clamp(0.9rem, 4vw, 4rem);
+    font-weight: 450;
+    letter-spacing: -0.055em;
+  }
+
+  .logo--large > span:first-child { word-spacing: 0.5em; }
+</style>

@@ -1,0 +1,164 @@
+---
+import Title from './widgets/Title.astro';
+const estilos = [
+  { imagen: '/photos/haircut-1.webp', width: 992, alt: 'Side view of a short brown haircut with a skin fade' },
+  { imagen: '/photos/haircut-2.webp', width: 930, alt: 'Dark textured haircut with faded sides' },
+  { imagen: '/photos/haircut-3.webp', width: 903, alt: 'Back and side view of a dark tapered haircut' },
+  { imagen: '/photos/haircut-4.webp', width: 793, alt: 'Side view of a fade with longer dark hair on top' },
+  { imagen: '/photos/haircut-5.webp', width: 904, alt: 'Back view of a short brown haircut with faded sides' },
+  { imagen: '/photos/haircut-6.webp', width: 900, alt: 'Dark fade haircut with two shaved lines on the side' },
+  { imagen: '/photos/haircut-7.webp', width: 900, alt: 'Back and side view of a blond haircut with a skin fade' },
+];
+---
+<section id="work" class="work section-pad" aria-labelledby="work-title">
+  <div class="wrap">
+    <div class="work__head" data-reveal>
+      <div>
+        <p class="kicker" data-reveal-item>From the chair</p>
+        <Title id="work-title" class="display-title">A few cuts we're proud of.</Title>
+      </div>
+      <p data-reveal-item>Take a look at our work. See something you like? Show us when you come in.</p>
+    </div>
+  </div>
+  <div class="work__gallery">
+    <ul id="work-photos" class="work__photos" tabindex="0" aria-label="Haircut photos" data-lenis-prevent-horizontal>
+      {estilos.map(({ imagen, width, alt }, index) => (
+        <li class={`work__frame work__frame--${index % 4 + 1}`}>
+          <img class="work__photo" src={imagen} alt={alt} width={width} height="1200" loading="lazy" decoding="async" />
+        </li>
+      ))}
+    </ul>
+
+  </div>
+</section>
+
+
+
+<script>
+  import gsap from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+  gsap.registerPlugin(ScrollTrigger);
+  const photos = document.querySelector<HTMLElement>('#work-photos');
+  const gallery = document.querySelector<HTMLElement>('.work__gallery');
+
+  if (photos && gallery) {
+    gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+      const originals = Array.from(photos.children) as HTMLElement[];
+      const clones: HTMLElement[] = [];
+      photos.classList.add('work__photos--animated');
+      gallery.classList.add('work__gallery--animated');
+
+      const fill = () => {
+        clones.forEach((clone) => clone.remove());
+        clones.length = 0;
+        let index = 0;
+        while (photos.scrollWidth < gallery.clientWidth + 600 && originals.length) {
+          const clone = originals[index % originals.length].cloneNode(true) as HTMLElement;
+          clone.setAttribute('aria-hidden', 'true');
+          photos.appendChild(clone);
+          clones.push(clone);
+          index++;
+        }
+      };
+
+      fill();
+      const supportsScrollTimeline = CSS.supports('animation-timeline: view()');
+      if (supportsScrollTimeline) gallery.classList.add('work__gallery--native');
+      const animation = supportsScrollTimeline ? null : gsap.to(photos, {
+        x: -600,
+        ease: 'none',
+        scrollTrigger: {
+          trigger: gallery,
+          start: 'top bottom',
+          end: 'bottom top',
+          scrub: true,
+        },
+      });
+      const observer = new ResizeObserver(() => {
+        fill();
+        ScrollTrigger.refresh();
+      });
+      observer.observe(gallery);
+
+      return () => {
+        observer.disconnect();
+        animation?.scrollTrigger?.kill();
+        animation?.revert();
+        clones.forEach((clone) => clone.remove());
+        photos.classList.remove('work__photos--animated');
+        gallery.classList.remove('work__gallery--animated', 'work__gallery--native');
+      };
+    });
+  }
+</script>
+
+<style>
+  .work__head {
+    display: grid;
+    gap: 1.25rem;
+    margin-bottom: clamp(1.75rem, 4.5vw, 4rem);
+  }
+
+  :global(#work-title) {
+    color: #fff;
+    text-wrap: initial;
+  }
+
+  .work__head > p {
+    margin-bottom: 0.2rem;
+    color: var(--color-foreground-variant);
+  }
+
+  .work__photos {
+    --photo-gap: clamp(1.5rem, 3vw, 2.5rem);
+    --gallery-height: clamp(17rem, 32vw, 30rem);
+    display: flex;
+    align-items: flex-end;
+    gap: var(--photo-gap);
+    overflow-x: auto;
+    padding: 1rem 0 2.5rem;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+  }
+
+  .work__photos::-webkit-scrollbar { display: none; }
+
+  .work__gallery--animated { overflow: hidden; }
+  .work__photos--animated {
+    width: max-content;
+    overflow: visible;
+    scroll-snap-type: none;
+    will-change: transform;
+  }
+
+  .work__gallery--native { view-timeline: --work-gallery block; }
+  .work__gallery--native .work__photos {
+    animation: work-scroll 1ms linear both;
+    animation-timeline: --work-gallery;
+    animation-range: entry 0% exit 100%;
+  }
+
+  @keyframes work-scroll {
+    to { transform: translateX(-600px); }
+  }
+
+  li {
+    flex: none;
+    height: var(--gallery-height);
+    scroll-snap-align: start;
+  }
+
+  .work__frame--1 { aspect-ratio: 3 / 4; }
+  .work__frame--2 { height: calc(var(--gallery-height) * 0.58); aspect-ratio: 4 / 3; }
+  .work__frame--3 { height: calc(var(--gallery-height) * 0.8); aspect-ratio: 1; }
+  .work__frame--4 { height: calc(var(--gallery-height) * 0.68); aspect-ratio: 5 / 4; }
+
+  .work__photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+</style>

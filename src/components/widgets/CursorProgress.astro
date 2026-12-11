@@ -1,0 +1,149 @@
+---
+interface Props {
+  label?: string;
+  progress?: number;
+}
+
+const { label = 'NEXT', progress = 0 } = Astro.props;
+const initialProgress = Math.max(0, Math.min(100, progress));
+---
+
+<template data-cursor-progress-template>
+<div class="cursor-progress" data-cursor-progress aria-hidden="true">
+  <div class="cursor-progress__circle-position" data-cursor-circle>
+    <svg class="cursor-progress__circle" viewBox="0 0 100 100">
+      <circle class="cursor-progress__track" cx="50" cy="50" r="48" pathLength="100" />
+      <circle class="cursor-progress__value" data-cursor-progress-value cx="50" cy="50" r="48" pathLength="100" stroke-dasharray="100" stroke-dashoffset={100 - initialProgress} />
+    </svg>
+  </div>
+  <div class="cursor-progress__label-position" data-cursor-label>
+    <span class="cursor-progress__label">{label}</span>
+  </div>
+</div>
+</template>
+
+<script>
+  document.querySelectorAll<HTMLTemplateElement>('[data-cursor-progress-template]').forEach((template) => {
+    const section = template.parentElement;
+    if (!section) return;
+    const media = window.matchMedia('(min-width: 768px) and (hover: hover) and (pointer: fine)');
+    let widget: HTMLElement | null = null;
+    let startedAt = 0;
+    let duration = 0;
+    let from = 0;
+    let progress = 0;
+    let cleanup: (() => void) | undefined;
+
+    function mount() {
+      if (!media.matches) {
+        cleanup?.();
+        widget?.remove();
+        widget = null;
+        return;
+      }
+      if (widget) return;
+      widget = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      template.after(widget);
+      setup(widget);
+      const elapsed = Math.min(performance.now() - startedAt, duration);
+      const current = duration ? from + (progress - from) * elapsed / duration : progress;
+      widget.dispatchEvent(new CustomEvent('cursor-progress', { detail: { from: current, progress, duration: Math.max(0, duration - elapsed) } }));
+    }
+
+    template.addEventListener('cursor-progress', (event) => {
+      const detail = (event as CustomEvent<{ progress: number; duration?: number; from?: number }>).detail;
+      progress = detail.progress;
+      from = detail.from ?? progress;
+      duration = detail.duration ?? 0;
+      startedAt = performance.now();
+      widget?.dispatchEvent(new CustomEvent('cursor-progress', { detail }));
+    });
+    media.addEventListener('change', mount);
+    mount();
+
+    function setup(widget: HTMLElement) {
+    const circle = widget.querySelector<HTMLElement>('[data-cursor-circle]');
+    const label = widget.querySelector<HTMLElement>('[data-cursor-label]');
+    const value = widget.querySelector<SVGCircleElement>('[data-cursor-progress-value]');
+    if (!section || !circle || !label || !value) return;
+
+    let targetX = 0, targetY = 0, circleX = 0, circleY = 0, labelX = 0, labelY = 0;
+    let frame = 0;
+    let progressAnimation: Animation | undefined;
+
+    function render() {
+      circleX += (targetX - circleX) * 0.12;
+      circleY += (targetY - circleY) * 0.12;
+      labelX += (targetX - labelX) * 0.2;
+      labelY += (targetY - labelY) * 0.2;
+      circle!.style.transform = `translate3d(${circleX}px, ${circleY}px, 0)`;
+      label!.style.transform = `translate3d(${labelX}px, ${labelY}px, 0)`;
+      if (Math.abs(targetX - circleX) + Math.abs(targetY - circleY) + Math.abs(targetX - labelX) + Math.abs(targetY - labelY) > 0.1) {
+        frame = requestAnimationFrame(render);
+      } else {
+        frame = 0;
+      }
+    }
+
+    function updateTarget(event: PointerEvent) {
+      targetX = event.clientX - 12;
+      targetY = event.clientY - 12;
+    }
+
+    const controller = new AbortController();
+    cleanup = () => { controller.abort(); cancelAnimationFrame(frame); progressAnimation?.cancel(); };
+    section!.addEventListener('pointerenter', (event) => {
+      if (event.pointerType === 'touch') return;
+      updateTarget(event);
+      circleX = labelX = targetX;
+      circleY = labelY = targetY;
+      cancelAnimationFrame(frame);
+      render();
+      widget.classList.add('is-visible');
+    }, { signal: controller.signal });
+    section!.addEventListener('pointermove', (event) => {
+      if (event.pointerType === 'touch') return;
+      updateTarget(event);
+      if (!frame) frame = requestAnimationFrame(render);
+    }, { signal: controller.signal });
+    section!.addEventListener('pointerleave', () => widget.classList.remove('is-visible'), { signal: controller.signal });
+
+    widget.addEventListener('cursor-progress', (event) => {
+      const { progress, duration = 0, from } = (
+        event as CustomEvent<{ progress: number; duration?: number; from?: number }>
+      ).detail;
+
+      const end = 100 - Math.max(0, Math.min(100, progress));
+      const start = from === undefined
+          ? Number(getComputedStyle(value).strokeDashoffset)
+          : 100 - Math.max(0, Math.min(100, from));
+
+      progressAnimation?.cancel();
+      value.setAttribute('stroke-dashoffset', String(end));
+
+      progressAnimation = value.animate(
+        [{ strokeDashoffset: String(start) }, { strokeDashoffset: String(end) }],
+        { duration, fill: 'forwards' },
+      );
+    });
+    }
+  });
+</script>
+
+<style>
+  .cursor-progress { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  .cursor-progress__circle-position, .cursor-progress__label-position { position: absolute; top: 0; left: 0; }
+  .cursor-progress__circle, .cursor-progress__label {
+    position: absolute;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0);
+    transition: transform 250ms ease, opacity 250ms ease;
+  }
+  .is-visible .cursor-progress__circle, .is-visible .cursor-progress__label { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  .cursor-progress__circle { width: 80px; height: 80px; fill: none; transform-origin: center; }
+  .cursor-progress__track { stroke: currentColor; stroke-width: 1.2; opacity: 0.3; }
+  .cursor-progress__value { stroke: currentColor; stroke-width: 2.5; transform: rotate(-90deg); transform-origin: center; }
+  .cursor-progress__label { font-size: 14px; line-height: 1; white-space: nowrap; }
+  @media (hover: none), (pointer: coarse) { .cursor-progress { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .cursor-progress__circle, .cursor-progress__label { transition: none; } }
+</style>

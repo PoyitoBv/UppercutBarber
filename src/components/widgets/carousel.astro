@@ -1,0 +1,10 @@
+---
+import FlexCarousel from './FlexCarousel';
+import type { FlexCarouselProps } from './FlexCarousel';
+
+type Props = Omit<FlexCarouselProps, 'onChange' | 'onSelect'>;
+
+const props = Astro.props;
+---
+
+<FlexCarousel {...props} client:load />

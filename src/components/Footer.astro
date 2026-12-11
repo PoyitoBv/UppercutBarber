@@ -1,0 +1,75 @@
+---
+import Logo from './widgets/Logo.astro';
+---
+
+<footer class="site-footer mt-24">
+  <div class="wrap">
+    <div class="site-footer__brand" data-reveal>
+      <Logo mode="large" />
+    </div>
+    <div class="site-footer__contact" data-reveal>
+      <div>
+        <h3>Phone</h3>
+        <a href="tel:+441310000000">+44 131 000 0000</a>
+      </div>
+      <div>
+        <h3>Email</h3>
+        <a href="mailto:info@mos-sharp-style-barber.co.uk">info@mos-sharp-style-barber.co.uk</a>
+      </div>
+      <div>
+        <h3>Follow us</h3>
+        <a href="https://www.tiktok.com/@mos_sharpstylebarber?_t=ZN-8x0mqK8TmoY&amp;_r=1" target="_blank" rel="noopener noreferrer">TikTok</a>
+      </div>
+    </div>
+    <div class="site-footer__details">
+      <nav aria-label="Footer navigation"><a href="#hero">Back to top <span class="arrow-icon arrow-icon--up" aria-hidden="true"></span></a></nav>
+      <p>Made by <a href="https://hazloya.com" target="_blank" rel="noopener noreferrer">HazloYa</a></p>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .site-footer__brand {
+    display: grid;
+    justify-items: center;
+    padding-block: clamp(2rem, 6vw, 5rem);
+  }
+
+  .site-footer__details {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.7rem 1.5rem;
+    padding-block: 1.15rem;
+    border-top: 1px solid var(--color-divider);
+    color: var(--color-foreground-variant);
+    font-size: 0.8rem;
+  }
+
+  .site-footer__contact {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.5rem clamp(1.5rem, 4vw, 4rem);
+    padding-block: clamp(2rem, 4vw, 4rem) 2rem;
+  }
+
+  .site-footer__contact h3 {
+    margin-bottom: 0.55rem;
+    color: var(--color-primary);
+    font-size: 0.73rem;
+    font-weight: 750;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .site-footer__contact a {
+    font-size: 0.9rem;
+    text-decoration: underline;
+    text-decoration-color: #9d8266;
+    text-underline-offset: 0.24em;
+    overflow-wrap: anywhere;
+  }
+
+  .site-footer__contact a:hover,
+  .site-footer__details a:hover { color: var(--color-primary); }
+</style>

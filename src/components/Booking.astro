@@ -1,0 +1,60 @@
+---
+import Title from './widgets/Title.astro';
+import BookButton from './widgets/BookButton.astro';
+---
+
+<section id="booking" class="booking section-pad my-40" aria-labelledby="booking-title">
+  <div class="booking__content wrap" data-reveal>
+    <p class="kicker" data-reveal-item>See you soon</p>
+    <Title id="booking-title" class="display-title">Ready for a fresh cut?</Title>
+    <p class="booking__copy" data-reveal-item>Pick a time that works for you. We'll take care of the rest.</p>
+    <div class="booking__actions" data-reveal-item>
+      <div class="booking__primary"><BookButton mode="expanded" label="Book your cut" /></div>
+      <BookButton mode="expanded" label="Manage booking" />
+    </div>
+  </div>
+</section>
+
+<style>
+  .booking {
+    padding-block: clamp(8rem, 15vw, 15rem);
+    text-align: center;
+  }
+
+  .booking__content {
+    max-width: 53rem;
+    padding: clamp(2rem, 5vw, 5rem);
+    border: 1px solid var(--color-primary);
+  }
+
+  .booking :global(h2) { margin-block: 1rem 1.5rem; }
+  .booking :global(.title__line) { margin-inline: auto; }
+
+  .booking__copy {
+    max-width: 42rem;
+    margin-inline: auto;
+    color: var(--color-foreground-variant);
+    font-size: clamp(1rem, 1.4vw, 1.15rem);
+  }
+
+  .booking__actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    max-width: 38rem;
+    margin: 2.5rem auto 0;
+  }
+
+  .booking__primary :global(.book-button) {
+    color: var(--color-surface);
+    background: var(--color-primary);
+  }
+
+  .booking__primary :global(.book-button::before) { background: var(--color-surface); }
+  .booking__primary :global(.book-button:hover),
+  .booking__primary :global(.book-button:focus-visible) { color: var(--color-primary); }
+
+  @media (max-width: 560px) {
+    .booking__actions { grid-template-columns: 1fr; }
+  }
+</style>

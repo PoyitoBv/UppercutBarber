@@ -1,0 +1,102 @@
+---
+interface Props {
+  as?: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
+  trigger?: 'scroll' | 'manual';
+  id?: string;
+  class?: string;
+}
+
+const { as: Tag = 'h2', trigger = 'scroll', ...attributes } = Astro.props;
+---
+
+<Tag {...attributes} data-title-trigger={trigger}>
+  <span class="title__text"><slot /></span>
+</Tag>
+
+<style>
+  .title__text { display: block; }
+  :global(.title__line) { position: relative; width: max-content; white-space: nowrap; }
+  :global(.title__line-text) { display: block; }
+  :global(.title__curtain), :global(.title__fill) {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+  :global(.title__curtain) { clip-path: inset(0 100% 0 0); }
+  :global(.title__fill) { background: var(--color-primary); }
+</style>
+
+<script>
+  import { gsap } from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  import { SplitText } from 'gsap/SplitText';
+
+  gsap.registerPlugin(ScrollTrigger, SplitText);
+
+  const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+  const titles = document.querySelectorAll<HTMLElement>('[data-title-trigger]');
+
+  titles.forEach((title) => {
+    if (!motion.matches) return;
+
+    const text = title.querySelector<HTMLElement>('.title__text');
+    if (!text) return;
+
+    let animation: gsap.core.Timeline;
+    let revealed = false;
+    SplitText.create(text, {
+      type: 'lines',
+      linesClass: 'title__line',
+      autoSplit: true,
+      onSplit(split) {
+        const completed = animation?.progress() === 1;
+        animation = gsap.timeline({
+          paused: true,
+          defaults: { duration: 0.4, ease: 'power3.inOut' },
+        });
+
+        split.lines.forEach((line, index) => {
+          const lineText = document.createElement('span');
+          const curtain = document.createElement('span');
+          const fill = document.createElement('span');
+          lineText.className = 'title__line-text';
+          curtain.className = 'title__curtain';
+          fill.className = 'title__fill';
+          curtain.setAttribute('aria-hidden', 'true');
+          while (line.firstChild) lineText.appendChild(line.firstChild);
+          curtain.appendChild(fill);
+          line.append(lineText, curtain);
+
+          gsap.set(lineText, { clipPath: 'inset(-0.2em 100% -0.2em -0.2em)' });
+          gsap.set(fill, { clipPath: 'inset(0 0 0 0%)' });
+          const start = index * 0.1;
+          animation
+            .to(curtain, { clipPath: 'inset(0 0% 0 0)' }, start)
+            .to(fill, { clipPath: 'inset(0 0 0 100%)' }, start + 0.1)
+            .to(lineText, { clipPath: 'inset(-0.2em 0% -0.2em -0.2em)', clearProps: 'clipPath' }, start + 0.1);
+        });
+
+        if (completed) animation.progress(1);
+        else if (revealed) animation.play();
+        return animation;
+      },
+    });
+
+    const reveal = () => { revealed = true; animation.play(); };
+    if (title.dataset.titleTrigger === 'manual') {
+      title.addEventListener('title:reveal', reveal, { once: true });
+      if (title.hasAttribute('data-title-ready')) reveal();
+    } else {
+      ScrollTrigger.create({
+        trigger: title,
+        start: 'top 92%',
+        once: true,
+        onEnter: reveal,
+      });
+    }
+
+    motion.addEventListener('change', () => {
+      if (!motion.matches) { revealed = true; animation.progress(1); }
+    });
+  });
+</script>

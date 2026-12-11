@@ -1,0 +1,74 @@
+---
+interface Props {
+  href?: string;
+  label?: string;
+  mode?: 'compact' | 'expanded';
+}
+
+const { href = 'https://mos-sharp-style-barber.co.uk/book', label = 'Book a slot', mode = 'compact' } = Astro.props;
+---
+
+<a href={href} class:list={['book-button', `book-button--${mode}`]}>
+  <span class="book-button__label">{label}</span>
+  <span class="book-button__arrow arrow-icon arrow-icon--up-right" aria-hidden="true"></span>
+</a>
+
+<style>
+  .book-button {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: inline-flex;
+    min-height: 3.25rem;
+    min-width: 10.75rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.6rem;
+    padding: 0.65rem 0.95rem;
+    border: 1px solid var(--color-primary);
+    color: var(--color-primary);
+    font-size: 0.78rem;
+    font-weight: 750;
+    letter-spacing: 0.095em;
+    text-transform: uppercase;
+    transition: color 0.3s ease;
+  }
+
+  .book-button::before {
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: var(--color-primary);
+    content: '';
+    transform: scaleY(0);
+    transform-origin: bottom;
+    transition: transform 0.3s ease;
+  }
+
+  .book-button:hover,
+  .book-button:focus-visible {
+    color: var(--color-surface);
+  }
+
+  .book-button:hover::before,
+  .book-button:focus-visible::before {
+    transform: scaleY(1);
+  }
+
+  .book-button__arrow { font-size: 1.15rem; }
+
+  .book-button--expanded {
+    width: 100%;
+    justify-content: center;
+  }
+
+  .book-button--expanded .book-button__arrow {
+    position: absolute;
+    right: 0.95rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .book-button,
+    .book-button::before { transition: none; }
+  }
+</style>

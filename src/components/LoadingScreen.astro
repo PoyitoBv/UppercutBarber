@@ -1,0 +1,135 @@
+<div class="loading-screen" aria-hidden="true" data-loading-screen>
+  <div class="loading-screen__indicator">
+    <svg class="loading-screen__border" viewBox="0 0 100 100" aria-hidden="true">
+      <rect x="1" y="1" width="98" height="98" pathLength="100" />
+    </svg>
+    <span class="loading-screen__count" data-loading-count>00</span>
+  </div>
+</div>
+
+<style>
+  :global(html.is-loading) {
+    overflow: hidden;
+  }
+
+  :global(.hero::before),
+  :global(.hero__caption),
+  :global(.hero__subtitle),
+  :global(.hero__booking),
+  :global(main > :not(.hero)),
+  :global(body > footer) {
+    transition: opacity 500ms ease;
+  }
+
+  :global(html.hero-entering .hero::before),
+  :global(html.hero-entering .hero__caption),
+  :global(html.hero-entering .hero__subtitle),
+  :global(html.hero-entering .hero__booking),
+  :global(html.hero-entering main > :not(.hero)),
+  :global(html.hero-entering body > footer) {
+    opacity: 0;
+  }
+
+  .loading-screen {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+    background: var(--color-surface);
+    transition: opacity 300ms ease;
+  }
+
+  :global(html.is-loading) .loading-screen {
+    display: flex;
+  }
+
+  .loading-screen.is-finished {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .loading-screen__indicator {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: clamp(6rem, 12vw, 9rem);
+    aspect-ratio: 1;
+  }
+
+  .loading-screen__border {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: var(--color-primary);
+    stroke-width: 1;
+    stroke-dasharray: 100;
+    stroke-dashoffset: var(--loading-offset, 100);
+  }
+
+  .loading-screen__count {
+    color: var(--color-primary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .loading-screen,
+    :global(.hero::before),
+    :global(.hero__caption),
+    :global(.hero__subtitle),
+    :global(.hero__booking),
+    :global(main > :not(.hero)),
+    :global(body > footer) {
+      transition: none;
+    }
+  }
+</style>
+
+<script>
+  const screen = document.querySelector<HTMLElement>('[data-loading-screen]');
+
+  if (screen) {
+    const heroImage = document.querySelector<HTMLImageElement>('.hero__chair');
+    const heroReady = heroImage?.decode().catch(() => undefined) ?? Promise.resolve();
+    const ready = Promise.race([
+      heroReady,
+      new Promise<void>(resolve => setTimeout(resolve, 3000)),
+    ]);
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const count = screen.querySelector<HTMLElement>('[data-loading-count]');
+    const progress = new Promise<void>(resolve => {
+      if (reducedMotion) {
+        screen.style.setProperty('--loading-offset', '0');
+        if (count) count.textContent = '99';
+        resolve();
+        return;
+      }
+
+      const start = performance.now();
+      const update = (now: number) => {
+        const fraction = Math.min((now - start) / 1200, 1);
+        screen.style.setProperty('--loading-offset', String(100 * (1 - fraction)));
+        if (count) count.textContent = String(Math.floor(fraction * 99)).padStart(2, '0');
+        if (fraction < 1) requestAnimationFrame(update);
+        else resolve();
+      };
+      requestAnimationFrame(update);
+    });
+    Promise.all([ready, progress]).then(() => {
+      setTimeout(() => {
+        screen.classList.add('is-finished');
+        setTimeout(() => {
+          screen.remove();
+          document.documentElement.classList.remove('is-loading');
+          const heroTitle = document.querySelector('#hero-title');
+          heroTitle?.setAttribute('data-title-ready', '');
+          heroTitle?.dispatchEvent(new Event('title:reveal'));
+          setTimeout(() => document.documentElement.classList.remove('hero-entering'), reducedMotion ? 0 : 200);
+        }, reducedMotion ? 0 : 300);
+      }, reducedMotion ? 0 : 200);
+    });
+  }
+</script>

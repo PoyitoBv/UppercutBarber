@@ -1,0 +1,81 @@
+---
+import Title from './widgets/Title.astro';
+import BookButton from './widgets/BookButton.astro';
+---
+<section id="about" class="about" aria-labelledby="about-title">
+  <div class="wrap section-pad">
+    <div class="about__story" data-reveal>
+      <p class="kicker" data-reveal-item>More than a haircut</p>
+      <Title id="about-title">The Full Treatment — £38</Title>
+      <div class="about__details">
+        <p class="about__copy">Want to get everything sorted in one visit? This one's for you.</p>
+        <p class="about__copy">Haircut, beard trim, face mask, waxing, hot towel and facial steam.</p>
+        <div class="about__booking"><BookButton /></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import gsap from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+  gsap.registerPlugin(ScrollTrigger);
+
+  const card = document.querySelector<HTMLElement>('.about');
+  const details = card?.querySelector<HTMLElement>('.about__details');
+
+  if (card && details) {
+    gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+      gsap.set(details, { clipPath: 'inset(0 0 100% 0)', autoAlpha: 0 });
+      gsap.to(details, {
+        clipPath: 'inset(0 0 0% 0)',
+        autoAlpha: 1,
+        duration: 0.8,
+        ease: 'power2.inOut',
+        scrollTrigger: {
+          trigger: card,
+          start: 'top 60%',
+          once: true,
+        },
+      });
+    });
+  }
+</script>
+
+<style>
+  .about {
+    position: relative;
+    isolation: isolate;
+    overflow: clip;
+    margin-inline: var(--gutter);
+    margin-top: var(--gutter);
+    background: var(--color-primary);
+    color: var(--color-surface);
+  }
+
+  h2 {
+    font-size: clamp(2.1rem, 4.35vw, 4.8rem);
+    line-height: 1.1;
+  }
+
+  .about__story :global(h2) { margin-top: 0.75rem; }
+  .about__story :global(.kicker) { color: var(--color-surface); }
+  .about__story :global(.title__fill) { background: var(--color-surface); }
+
+  .about__copy {
+    max-width: 42ch;
+    margin-top: 1.55rem;
+    color: var(--color-surface);
+  }
+
+  .about__booking { margin-top: 2rem; }
+  .about__booking :global(.book-button) { color: var(--color-surface); border-color: var(--color-surface); }
+  .about__booking :global(.book-button::before) { background: var(--color-surface); }
+  .about__booking :global(.book-button:hover),
+  .about__booking :global(.book-button:focus-visible) { color: var(--color-primary); }
+
+  @media (max-width: 680px) {
+    .about { margin-top: calc(2.5rem + 24px); margin-bottom: 24px; }
+  }
+</style>

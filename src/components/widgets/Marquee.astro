@@ -1,0 +1,67 @@
+<div class="marquee" aria-hidden="true">
+  <div class="marquee__track" aria-hidden="true">
+    {[0, 1].map(() => (
+      <div class="marquee__group">
+        {Array.from({ length: 8 }, () => (
+          <span class="marquee__item">M1 BARBER <span class="marquee__star">★</span></span>
+        ))}
+      </div>
+    ))}
+  </div>
+</div>
+
+<style>
+  .marquee {
+    position: relative;
+    z-index: 1;
+    height: 40px;
+    overflow: hidden;
+    background: var(--color-primary);
+    color: #171715;
+  }
+
+  .marquee__track {
+    display: flex;
+    width: max-content;
+    min-width: 200%;
+    height: 100%;
+    animation: marquee 60s linear infinite;
+  }
+
+  .marquee__group {
+    display: flex;
+    flex: 1 0 50%;
+    align-items: center;
+    justify-content: space-around;
+  }
+
+  .marquee__item {
+    flex: none;
+    padding: 0 24px;
+    font-family: var(--serif);
+    font-size: 20px;
+    font-weight: 900;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .marquee__star {
+    margin-left: 48px;
+    color: var(--color-secondary);
+    font-size: 16px;
+  }
+
+  @keyframes marquee {
+    to { transform: translateX(-50%); }
+  }
+
+  @media (max-width: 767px) {
+    .marquee { height: 30px }
+    .marquee__item { padding: 0 12px; }
+    .marquee__star { margin-left: 24px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .marquee__track { animation: none; }
+  }
+</style>

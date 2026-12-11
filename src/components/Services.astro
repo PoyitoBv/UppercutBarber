@@ -1,0 +1,396 @@
+---
+import Title from './widgets/Title.astro';
+import BookButton from './widgets/BookButton.astro';
+const servicios = [
+  { categoria: 'Cuts & grooming', opciones: [
+    { nombre: 'Normal haircut', precio: '£16' },
+    { nombre: 'Taper fade', precio: '£19' },
+    { nombre: 'Skin fade', precio: '£19' },
+    { nombre: 'Scissor cut', precio: '£17' },
+    { nombre: 'All over', precio: '£12' },
+    { nombre: 'Long haircut', precio: '£20' },
+    { nombre: 'Kids haircut', precio: '£15' },
+    { nombre: 'O.A.P haircut', precio: '£12' },
+    { nombre: 'Boys skin fade (under 16)', precio: '£17' },
+    { nombre: 'Beard trim and shape up', precio: '£15' },
+    { nombre: 'Hot towel shave', precio: '£17' },
+  ] },
+  { categoria: 'Hair & beard combos', opciones: [
+    { nombre: 'Normal haircut & beard trim, shape up + hot towel', precio: '£28' },
+    { nombre: 'Haircut & hot shave', precio: '£30' },
+    { nombre: 'Skin fade & beard trim, shape up + hot towel', precio: '£30' },
+  ] },
+  { categoria: 'Colour', opciones: [
+    { nombre: 'Hair colour', precio: '£20' },
+    { nombre: 'Beard colour', precio: '£10' },
+  ] },
+  { categoria: 'Extras', opciones: [
+    { nombre: 'Nose wax', precio: '£3' },
+    { nombre: 'Ear wax', precio: '£3' },
+    { nombre: 'Eyebrow threading', precio: '£5' },
+    { nombre: 'Hair wash', precio: '£5' },
+    { nombre: 'Face mask', precio: '£5' },
+  ] },
+  { categoria: 'Products', opciones: [
+    { nombre: 'Hair styling powder', precio: '£8' },
+    { nombre: 'Hair styling wax', precio: '£8' },
+    { nombre: 'Hair spray', precio: '£10' },
+    { nombre: 'Hand & face cream', precio: '£10' },
+    { nombre: 'After shave', precio: '£7' },
+  ] },
+];
+---
+<section id="services" class="services section-pad" aria-labelledby="services-title">
+  <div class="wrap services__layout">
+    <div class="services__stage">
+    <div class="services__cover" aria-hidden="true">
+      <div class="services__cover-marker">
+        <span class="services__cover-word services__cover-word--above">The</span>
+        <span class="services__cover-square"></span>
+        <span class="services__cover-word services__cover-word--below">Menu</span>
+      </div>
+    </div>
+    <div class="services__head">
+      <div data-reveal>
+        <p class="kicker" data-reveal-item>Prices & services</p>
+        <Title id="services-title" class="display-title">Cuts & more</Title>
+      </div>
+    </div>
+
+    <div class="services__menu">
+      {servicios.flatMap((servicio, index) => index === 0 ? [
+        { ...servicio, variant: 'full' },
+        { ...servicio, opciones: servicio.opciones.slice(0, 6), variant: 'part' },
+        { ...servicio, categoria: 'Cuts & grooming (cont.)', opciones: servicio.opciones.slice(6), variant: 'part' },
+      ] : [{ ...servicio, variant: '' }]).map(({ categoria, opciones, variant }) => (
+        <div class:list={['services__category', variant && `services__category--${variant}`]} data-reveal>
+          <h3 data-reveal-item>{categoria}</h3>
+          <dl data-reveal-item>
+            {opciones.map(({ nombre, precio }) => (
+              <div>
+                <dt>{nombre}</dt>
+                <dd>{precio}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      ))}
+    </div>
+    <div class="services__progress" aria-hidden="true"><span></span></div>
+    <div class="services__booking">
+      <BookButton mode="expanded" label="Book a slot" />
+      <p>Walk-ins welcome, too</p>
+    </div>
+    </div>
+
+  </div>
+</section>
+
+<script>
+  import gsap from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  import { SplitText } from 'gsap/SplitText';
+
+  gsap.registerPlugin(ScrollTrigger, SplitText);
+  const media = gsap.matchMedia();
+
+  media.add('(max-width: 760px) and (prefers-reduced-motion: no-preference)', () => {
+    const stage = document.querySelector<HTMLElement>('.services__stage');
+    if (!stage) return;
+
+    stage.classList.add('services__stage--animated');
+    const section = stage.closest<HTMLElement>('.services');
+    const panels = Array.from(stage.querySelectorAll<HTMLElement>('.services__category:not(.services__category--full)'));
+    const progress = stage.querySelector<HTMLElement>('.services__progress span');
+    if (!section) return;
+
+    // Keep every price reachable when the viewport is too short for a panel.
+    if (stage.offsetHeight > window.innerHeight) {
+      stage.classList.remove('services__stage--animated');
+      return;
+    }
+
+    const splits = panels.map((panel) =>
+      Array.from(panel.querySelectorAll<HTMLElement>('h3, dt, dd')).map((text) =>
+        SplitText.create(text, { type: 'lines', mask: 'lines' }),
+      ),
+    );
+    const lines = splits.map((group) => group.flatMap((split) => split.lines));
+    const cover = stage.querySelector<HTMLElement>('.services__cover');
+    const marker = stage.querySelector<HTMLElement>('.services__cover-marker');
+    section.classList.add('services--animated');
+    gsap.set(panels.slice(1), { autoAlpha: 0 });
+    gsap.set(lines.slice(1).flat(), { yPercent: 100 });
+    gsap.set(progress, { scaleY: 0, transformOrigin: 'top' });
+    const timeline = gsap.timeline({
+      scrollTrigger: {
+        trigger: stage,
+        start: 'top top',
+        end: () => `+=${window.innerHeight * (panels.length + 1) * 0.75}`,
+        pin: true,
+        scrub: true,
+        invalidateOnRefresh: true,
+        onUpdate: (self) => gsap.set(progress, { scaleY: self.progress }),
+      },
+    });
+
+    const opening = gsap.timeline({
+      scrollTrigger: { trigger: stage, start: 'top top', toggleActions: 'play none none reverse' },
+    });
+    opening.to(marker, { autoAlpha: 0, duration: 0.1 });
+    opening.to(cover, { '--opening-size': () => `${Math.max(cover?.offsetWidth ?? 0, cover?.offsetHeight ?? 0) * 2}px`, duration: 0.7, ease: 'power2.inOut' }, '<');
+    opening.set(cover, { autoAlpha: 0 });
+
+    panels.forEach((panel, index) => {
+      timeline.to({}, { duration: 1 });
+      if (panels[index + 1]) {
+        timeline.to(lines[index], { yPercent: -100, duration: 0.3, stagger: 0.01, ease: 'power2.inOut' });
+        timeline.to(panel, { autoAlpha: 0, duration: 0.15 }, '<0.15');
+        timeline.to(panels[index + 1], { autoAlpha: 1, duration: 0.15 }, '<');
+        timeline.to(lines[index + 1], { yPercent: 0, duration: 0.3, stagger: 0.01, ease: 'power2.inOut' }, '<');
+      }
+    });
+
+    let width = window.innerWidth;
+    const onResize = () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      gsap.matchMediaRefresh();
+    };
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      window.removeEventListener('resize', onResize);
+      splits.flat().forEach((split) => split.revert());
+      stage.classList.remove('services__stage--animated');
+      section.classList.remove('services--animated');
+    };
+  });
+
+  media.add('(min-width: 761px) and (prefers-reduced-motion: no-preference)', () => {
+    const stage = document.querySelector<HTMLElement>('.services__stage');
+    const section = stage?.closest<HTMLElement>('.services');
+    if (!stage || !section) return;
+
+    const cover = stage.querySelector<HTMLElement>('.services__cover');
+    const marker = stage.querySelector<HTMLElement>('.services__cover-marker');
+    section.classList.add('services--desktop-opening');
+
+    const opening = gsap.timeline({
+      scrollTrigger: { trigger: stage, start: 'top top', toggleActions: 'play none none reverse' },
+    });
+    opening.to(marker, { autoAlpha: 0, duration: 0.1 });
+    opening.to(cover, { '--opening-size': () => `${Math.max(cover?.offsetWidth ?? 0, cover?.offsetHeight ?? 0) * 2}px`, duration: 0.7, ease: 'power2.inOut' }, '<');
+    opening.set(cover, { autoAlpha: 0 });
+
+    return () => section.classList.remove('services--desktop-opening');
+  });
+</script>
+
+<style>
+  .services {
+    --color-primary: #ffdf94;
+    --color-divider: #c27b5c;
+    --services-row-divider: #b96f50;
+    background: #8f3f20;
+    color: #fff5e8;
+    padding-bottom: max(40px, var(--section-space));
+  }
+
+  .services__layout {
+    display: block;
+  }
+
+  .services__stage {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+    align-items: start;
+    column-gap: clamp(2.5rem, 7vw, 8rem);
+  }
+
+  .services__head {
+    position: sticky;
+    top: 2rem;
+    display: grid;
+    gap: 2rem;
+  }
+
+  h2 { margin-top: 0.65rem; }
+
+  .services__category--part { display: none; }
+  .services__progress, .services__booking, .services__cover { display: none; }
+
+  .services__category {
+    padding-block: 1.65rem 2.15rem;
+    border-bottom: 1px solid var(--color-divider);
+  }
+
+  h3 {
+    margin-bottom: 0.9rem;
+    font-size: clamp(1.55rem, 3vw, 2.45rem);
+  }
+
+  dl > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 1rem;
+    padding-block: 0.55rem;
+  }
+
+  dl > div + div { border-top: 1px solid var(--services-row-divider, #dcd0bd); }
+
+  dd {
+    color: var(--color-primary);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .services__cover::before {
+    position: absolute;
+    inset: 0;
+    background: var(--color-surface);
+    content: '';
+    -webkit-mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+    mask-image: linear-gradient(#000 0 0), linear-gradient(#000 0 0);
+    -webkit-mask-size: 100% 100%, var(--opening-size, 0px) var(--opening-size, 0px);
+    mask-size: 100% 100%, var(--opening-size, 0px) var(--opening-size, 0px);
+    -webkit-mask-position: center, center calc(50svh - var(--opening-size, 0px) / 2);
+    mask-position: center, center calc(50svh - var(--opening-size, 0px) / 2);
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+  }
+
+  .services__cover-marker {
+    position: sticky;
+    top: calc(50svh - 4px);
+    width: 8px;
+    height: 8px;
+    margin: 1.5rem auto 0;
+  }
+
+  .services__cover-square {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: #fff;
+  }
+
+  .services__cover-word {
+    position: absolute;
+    left: 50%;
+    color: var(--color-foreground);
+    font-family: var(--serif);
+    font-size: 10px;
+    letter-spacing: 0.1em;
+    line-height: 1;
+    white-space: nowrap;
+    transform: translateX(-50%);
+  }
+
+  .services__cover-word--above { bottom: calc(100% + 0.75rem); }
+  .services__cover-word--below { top: calc(100% + 0.75rem); }
+
+  @media (min-width: 761px) {
+    .services--desktop-opening { padding-top: 0; }
+    .services--desktop-opening .services__stage {
+      position: relative;
+      padding-top: var(--section-space);
+    }
+
+    .services--desktop-opening .services__menu {
+      margin-top: max(0px, calc(100svh - var(--section-space) - 1.65rem));
+    }
+
+    .services--desktop-opening .services__cover {
+      position: absolute;
+      z-index: 2;
+      top: 0;
+      left: 50%;
+      width: 100vw;
+      height: max(200svh, 100%);
+      translate: -50% 0;
+      display: block;
+      overflow: clip;
+      pointer-events: none;
+    }
+
+
+  }
+
+  @media (max-width: 760px) {
+    .services--animated { padding-top: 0; }
+    .services__stage { position: relative; grid-template-columns: 1fr; }
+    .services__head { position: static; text-align: center; }
+    .services__head :global(.title__line) { margin-inline: auto; }
+    .services__category { border-bottom: 0; }
+
+    .services__head::after,
+    .services__booking::before {
+      display: block;
+      width: 4rem;
+      height: 5px;
+      margin-inline: auto;
+      background:
+        radial-gradient(circle, var(--color-primary) 2px, transparent 2.5px) center / 5px 5px no-repeat,
+        linear-gradient(var(--color-primary), var(--color-primary)) left center / calc(50% - 6px) 1px no-repeat,
+        linear-gradient(var(--color-primary), var(--color-primary)) right center / calc(50% - 6px) 1px no-repeat;
+      content: '';
+    }
+
+    .services__booking {
+      display: grid;
+      gap: 0.65rem;
+      margin-top: 2rem;
+      text-align: center;
+    }
+
+    .services__booking p { font-size: 0.8rem; }
+    .services__booking::before { margin-bottom: 0.75rem; }
+
+    .services__stage--animated {
+      min-height: 100svh;
+      grid-template-rows: auto 1fr auto;
+      align-content: stretch;
+      padding-block: max(clamp(3rem, 8svh, 5rem), env(safe-area-inset-top)) max(1.5rem, env(safe-area-inset-bottom));
+    }
+
+    .services__stage--animated .services__cover {
+      position: absolute;
+      z-index: 2;
+      inset: 0 calc(-1 * var(--gutter));
+      display: block;
+      overflow: clip;
+      pointer-events: none;
+    }
+
+    .services__stage--animated .services__menu {
+      display: grid;
+      align-self: center;
+      margin-top: 2rem;
+      padding-right: clamp(3rem, 10vw, 4rem);
+    }
+    .services__stage--animated .services__menu > * { grid-area: 1 / 1; }
+    .services__stage--animated .services__category--full { display: none; }
+    .services__stage--animated .services__category--part { display: block; }
+
+    .services__stage--animated .services__progress {
+      position: absolute;
+      top: 50%;
+      right: 0;
+      display: block;
+      width: 2px;
+      height: 200px;
+      background: var(--color-divider);
+      transform: translateY(-50%);
+    }
+
+    .services__progress span {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: var(--color-primary);
+    }
+  }
+</style>

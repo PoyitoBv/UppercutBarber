@@ -1,0 +1,150 @@
+---
+import Title from './widgets/Title.astro';
+
+const reviews = [
+  { text: 'A fresh haircut can change your whole mood, and today I’m honestly so happy with mine. Huge respect … for the amazing work. Talented and truly one of the best barbers around. Thank you for the clean cut, the good energy, and the confidence boost. Highly recommended to anyone looking for a top-quality barber experience.', author: 'Top Halmat' },
+  { text: 'Best barber I’ve been to, hands down. The attention to detail is next level and they really take their time to get everything perfect. Clean environment, good vibes, and proper professional service from start to finish. Always leave feeling fresh and confident.', author: 'Mohammed Ahmed' },
+  { text: 'Started going here when it opened. This is the first barber to actually listen to what I want, and he’s very polite and friendly. The cleanliness is 100%. He covers all aspects of hair, from cutting, washing and dyeing hair. Top bloke, honestly a great barber in Edinburgh.', author: 'Gordon Porteous' },
+];
+---
+<section id="reviews" class="reviews section-pad" aria-labelledby="reviews-title">
+  <div class="reviews__grid wrap">
+    <div class="reviews__aside" data-reveal>
+      <Title id="reviews-title">What people<br /> are saying</Title>
+      <div class="reviews__controls" data-review-controls data-reveal-item hidden>
+        <span class="reviews__index" data-review-index>01 / 03</span>
+        <div>
+          <button class="icon-button" type="button" aria-label="Previous review" aria-controls="review-quotes" data-review-prev><span class="arrow-icon arrow-icon--left" aria-hidden="true"></span></button>
+          <button class="icon-button" type="button" aria-label="Next review" aria-controls="review-quotes" data-review-next><span class="arrow-icon" aria-hidden="true"></span></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="reviews__content" data-reveal>
+      <span class="reviews__mark" aria-hidden="true" data-reveal-item>“</span>
+      <div id="review-quotes" class="reviews__quotes" aria-live="polite" data-reveal-item>
+        {reviews.map((review) => (
+          <blockquote data-review>
+            <p>{review.text}</p>
+            <footer>— {review.author}</footer>
+          </blockquote>
+        ))}
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const quotes = document.querySelector<HTMLElement>('#review-quotes');
+  const reviews = Array.from(quotes?.querySelectorAll<HTMLElement>('[data-review]') ?? []);
+  const controls = document.querySelector<HTMLElement>('[data-review-controls]');
+  const counter = controls?.querySelector<HTMLElement>('[data-review-index]');
+  const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
+  let current = 0;
+  let transition: Animation | undefined;
+
+  function showReview(next: number, animate: boolean) {
+    current = (next + reviews.length) % reviews.length;
+    transition?.cancel();
+    reviews.forEach((review, index) => review.setAttribute('aria-hidden', String(index !== current)));
+    if (counter) counter.textContent = `${String(current + 1).padStart(2, '0')} / ${String(reviews.length).padStart(2, '0')}`;
+
+    if (animate && motion.matches) {
+      transition = reviews[current].animate(
+        [{ opacity: 0.25, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' }],
+        { duration: 350, easing: 'ease-out' },
+      );
+    }
+  }
+
+  if (quotes && controls && reviews.length) {
+    showReview(0, false);
+    quotes.dataset.ready = '';
+    controls.hidden = false;
+    controls.querySelector('[data-review-prev]')?.addEventListener('click', () => showReview(current - 1, true));
+    controls.querySelector('[data-review-next]')?.addEventListener('click', () => showReview(current + 1, true));
+    motion.addEventListener('change', () => transition?.cancel());
+  }
+</script>
+
+<style>
+  .reviews {
+    border-top: 1px solid var(--color-divider);
+  }
+
+  .reviews__grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.52fr) minmax(0, 1fr);
+    gap: 2rem clamp(2rem, 7vw, 8rem);
+    align-items: start;
+  }
+
+  h2 {
+    color: var(--color-primary);
+    font-size: clamp(2.5rem, 5.15vw, 5.5rem);
+  }
+
+  .reviews__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.65rem 1rem;
+    margin-top: 1.5rem;
+  }
+
+  .reviews__controls > div {
+    display: flex;
+    gap: 0.55rem;
+  }
+
+  .reviews__index {
+    color: var(--color-foreground-variant);
+    font-size: 0.73rem;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: 0.11em;
+  }
+
+  .reviews__content {
+    padding-top: 1.6rem;
+    border-top: 1px solid #69513b;
+  }
+
+  .reviews__mark {
+    display: block;
+    height: 2.8rem;
+    color: var(--color-primary);
+    font-family: var(--serif);
+    font-size: 5.5rem;
+    line-height: 0.95;
+  }
+
+  .reviews__quotes {
+    display: grid;
+    gap: 1.5rem;
+  }
+
+  .reviews__quotes[data-ready] blockquote { grid-area: 1 / 1; }
+  blockquote[aria-hidden='true'] { visibility: hidden; }
+
+  blockquote p {
+    font-family: var(--serif);
+    font-size: clamp(1.25rem, 2.65vw, 2.65rem);
+    line-height: 1.28;
+    letter-spacing: -0.035em;
+    text-wrap: pretty;
+  }
+
+  blockquote footer {
+    margin-top: 1.35rem;
+    color: var(--color-primary);
+    font-size: 0.76rem;
+    font-weight: 750;
+    letter-spacing: 0.105em;
+    text-transform: uppercase;
+  }
+
+  @media (max-width: 760px) {
+    .reviews__grid { grid-template-columns: 1fr; }
+    h2 br { display: none; }
+  }
+</style>

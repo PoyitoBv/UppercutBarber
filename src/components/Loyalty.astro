@@ -1,0 +1,95 @@
+---
+import Title from './widgets/Title.astro';
+---
+<section class="loyalty" aria-labelledby="loyalty-title">
+  <div class="loyalty__panel wrap" data-reveal>
+    <div data-reveal-item>
+      <p class="kicker">A little thank you</p>
+      <Title id="loyalty-title">Six cuts.<br /><em>One on us.</em></Title>
+      <p class="loyalty__copy">After six haircuts, your seventh is free. Good cuts deserve a little something back.</p>
+    </div>
+    <div class="loyalty__card" data-reveal-item>
+      <ol aria-label="Six haircuts to earn a free haircut">
+        {Array.from({ length: 6 }, (_, index) => (
+          <li>
+            <span class="sr-only">Haircut </span>{String(index + 1).padStart(2, '0')}
+            {index < 3 && <img src="/scissors.webp" alt="" width="500" height="250" loading="lazy" decoding="async" />}
+          </li>
+        ))}
+      </ol>
+      <p>Your seventh haircut is free.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .loyalty {
+    padding-block: clamp(3.75rem, 7vw, 7rem);
+    background: #201a15;
+  }
+
+  .loyalty__panel {
+    display: grid;
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 2rem clamp(2rem, 6vw, 6rem);
+  }
+
+  h2 {
+    margin-block: 0.75rem 1.25rem;
+    font-size: clamp(2.65rem, 5.85vw, 6rem);
+  }
+
+  em { color: var(--color-primary); }
+
+  .loyalty__copy {
+    max-width: 32ch;
+    color: var(--color-foreground-variant);
+  }
+
+  .loyalty__card {
+    padding: clamp(1rem, 4vw, 3.5rem);
+    border: 1px solid #69513b;
+    color: var(--color-primary);
+    background: #2b2119;
+    text-align: center;
+  }
+
+  ol {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: clamp(0.4rem, 1.25vw, 1.15rem);
+  }
+
+  li {
+    position: relative;
+    display: grid;
+    place-items: center;
+    aspect-ratio: 1;
+    border: 1px solid #8c7052;
+    border-radius: 50%;
+    font-family: var(--serif);
+    font-size: clamp(0.8rem, 1.55vw, 1.35rem);
+  }
+
+  li:nth-child(-n + 3) { background: #4e3927; }
+
+  li img {
+    position: absolute;
+    bottom: -5%;
+    right: -7%;
+    width: 62%;
+    height: auto;
+    transform: rotate(-19deg);
+  }
+
+  .loyalty__card p {
+    margin-top: 1.15rem;
+    color: var(--color-foreground);
+    font-size: 0.86rem;
+  }
+
+  @media (max-width: 760px) {
+    .loyalty__panel { grid-template-columns: 1fr; }
+  }
+</style>

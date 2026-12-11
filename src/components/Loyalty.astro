@@ -25,7 +25,7 @@ import Title from './widgets/Title.astro';
 <style>
   .loyalty {
     padding-block: clamp(3.75rem, 7vw, 7rem);
-    background: #201a15;
+    background: #010100;
   }
 
   .loyalty__panel {
@@ -49,9 +49,9 @@ import Title from './widgets/Title.astro';
 
   .loyalty__card {
     padding: clamp(1rem, 4vw, 3.5rem);
-    border: 1px solid #69513b;
+    border: 1px solid #E1E0DA;
     color: var(--color-primary);
-    background: #2b2119;
+    background: #010100;
     text-align: center;
   }
 
@@ -66,13 +66,13 @@ import Title from './widgets/Title.astro';
     display: grid;
     place-items: center;
     aspect-ratio: 1;
-    border: 1px solid #8c7052;
+    border: 1px solid #E1E0DA;
     border-radius: 50%;
-    font-family: var(--serif);
+    font-family: inherit;
     font-size: clamp(0.8rem, 1.55vw, 1.35rem);
   }
 
-  li:nth-child(-n + 3) { background: #4e3927; }
+  li:nth-child(-n + 3) { background: var(--color-primary); color: var(--color-surface); }
 
   li img {
     position: absolute;

@@ -5,7 +5,7 @@ interface Props {
   mode?: 'compact' | 'expanded';
 }
 
-const { href = 'https://mos-sharp-style-barber.co.uk/book', label = 'Book a slot', mode = 'compact' } = Astro.props;
+const { href = 'tel:07492933396', label = 'Book a slot', mode = 'compact' } = Astro.props;
 ---
 
 <a href={href} class:list={['book-button', `book-button--${mode}`]}>

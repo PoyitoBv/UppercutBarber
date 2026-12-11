@@ -1,164 +1,175 @@
 ---
-import Title from './widgets/Title.astro';
 const estilos = [
-  { imagen: '/photos/haircut-1.webp', width: 992, alt: 'Side view of a short brown haircut with a skin fade' },
-  { imagen: '/photos/haircut-2.webp', width: 930, alt: 'Dark textured haircut with faded sides' },
-  { imagen: '/photos/haircut-3.webp', width: 903, alt: 'Back and side view of a dark tapered haircut' },
-  { imagen: '/photos/haircut-4.webp', width: 793, alt: 'Side view of a fade with longer dark hair on top' },
-  { imagen: '/photos/haircut-5.webp', width: 904, alt: 'Back view of a short brown haircut with faded sides' },
-  { imagen: '/photos/haircut-6.webp', width: 900, alt: 'Dark fade haircut with two shaved lines on the side' },
-  { imagen: '/photos/haircut-7.webp', width: 900, alt: 'Back and side view of a blond haircut with a skin fade' },
+  { imagen: '/photos/0a524c6d-9606-4955-976c-b9cf6fb9dab8.webp', width: 738, height: 759, alt: 'Short textured haircut with a fade' },
+  { imagen: '/photos/55405168-14eb-4bfa-bdfb-06cdd15cd9ef.webp', width: 738, height: 887, alt: 'Textured dark haircut with faded sides' },
+  { imagen: '/photos/6ca8e423-e80a-4aa4-87c5-649cbc379d5e.webp', width: 738, height: 827, alt: 'Swept-back brown haircut with a taper fade' },
+  { imagen: '/photos/71d6d126-323e-4e6f-acd5-0c1686581dd9.webp', width: 737, height: 850, alt: 'Curly dark haircut with faded sides' },
+  { imagen: '/photos/8883ebac-493e-4354-9453-f942c46b8583.webp', width: 738, height: 895, alt: 'Straight dark haircut with a taper fade' },
 ];
 ---
-<section id="work" class="work section-pad" aria-labelledby="work-title">
-  <div class="wrap">
-    <div class="work__head" data-reveal>
-      <div>
-        <p class="kicker" data-reveal-item>From the chair</p>
-        <Title id="work-title" class="display-title">A few cuts we're proud of.</Title>
-      </div>
-      <p data-reveal-item>Take a look at our work. See something you like? Show us when you come in.</p>
-    </div>
-  </div>
-  <div class="work__gallery">
-    <ul id="work-photos" class="work__photos" tabindex="0" aria-label="Haircut photos" data-lenis-prevent-horizontal>
-      {estilos.map(({ imagen, width, alt }, index) => (
-        <li class={`work__frame work__frame--${index % 4 + 1}`}>
-          <img class="work__photo" src={imagen} alt={alt} width={width} height="1200" loading="lazy" decoding="async" />
-        </li>
-      ))}
-    </ul>
-
-  </div>
-</section>
-
-
-
-<script>
-  import gsap from 'gsap';
-  import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-  gsap.registerPlugin(ScrollTrigger);
-  const photos = document.querySelector<HTMLElement>('#work-photos');
-  const gallery = document.querySelector<HTMLElement>('.work__gallery');
-
-  if (photos && gallery) {
-    gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
-      const originals = Array.from(photos.children) as HTMLElement[];
-      const clones: HTMLElement[] = [];
-      photos.classList.add('work__photos--animated');
-      gallery.classList.add('work__gallery--animated');
-
-      const fill = () => {
-        clones.forEach((clone) => clone.remove());
-        clones.length = 0;
-        let index = 0;
-        while (photos.scrollWidth < gallery.clientWidth + 600 && originals.length) {
-          const clone = originals[index % originals.length].cloneNode(true) as HTMLElement;
-          clone.setAttribute('aria-hidden', 'true');
-          photos.appendChild(clone);
-          clones.push(clone);
-          index++;
-        }
-      };
-
-      fill();
-      const supportsScrollTimeline = CSS.supports('animation-timeline: view()');
-      if (supportsScrollTimeline) gallery.classList.add('work__gallery--native');
-      const animation = supportsScrollTimeline ? null : gsap.to(photos, {
-        x: -600,
-        ease: 'none',
-        scrollTrigger: {
-          trigger: gallery,
-          start: 'top bottom',
-          end: 'bottom top',
-          scrub: true,
-        },
-      });
-      const observer = new ResizeObserver(() => {
-        fill();
-        ScrollTrigger.refresh();
-      });
-      observer.observe(gallery);
-
-      return () => {
-        observer.disconnect();
-        animation?.scrollTrigger?.kill();
-        animation?.revert();
-        clones.forEach((clone) => clone.remove());
-        photos.classList.remove('work__photos--animated');
-        gallery.classList.remove('work__gallery--animated', 'work__gallery--native');
-      };
-    });
+<script is:inline>
+  if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    document.documentElement.classList.add('work-reveal-pending');
   }
 </script>
+<section id="work" class="mt-48" aria-labelledby="work-title">
+  <h2 id="work-title"><span>Style <span class="work-small">is</span></span><span>personal.</span><span>Excellence <span class="work-small">is our</span></span><span>standard.</span></h2>
+  <p class="work-next"><span>Take <span class="work-small">a</span></span><span>look</span><span>at some <span class="work-small">of our</span></span><span>work.</span></p>
+</section>
+
+<div class="work-gallery" role="region" aria-label="Our work" aria-roledescription="carousel">
+  <div class="work-gallery__track" id="work-gallery-track" tabindex="0" aria-label="Haircut photos">
+    {estilos.map((estilo) => (
+      <div class="work-gallery__slide">
+        <img src={estilo.imagen} alt={estilo.alt} width={estilo.width} height={estilo.height} loading="lazy" />
+      </div>
+    ))}
+  </div>
+  <div class="work-gallery__controls" data-work-controls hidden>
+    <button class="icon-button" type="button" aria-label="Previous photo" aria-controls="work-gallery-track" data-work-prev><span class="arrow-icon arrow-icon--left" aria-hidden="true"></span></button>
+    <button class="icon-button" type="button" aria-label="Next photo" aria-controls="work-gallery-track" data-work-next><span class="arrow-icon" aria-hidden="true"></span></button>
+  </div>
+</div>
 
 <style>
-  .work__head {
+  #work {
     display: grid;
-    gap: 1.25rem;
-    margin-bottom: clamp(1.75rem, 4.5vw, 4rem);
+    grid-template-columns: minmax(0, 1fr);
+    place-items: center;
+    text-align: center;
+    overflow-x: clip;
   }
 
-  :global(#work-title) {
-    color: #fff;
-    text-wrap: initial;
+  #work-title, .work-next {
+    grid-area: 1 / 1;
+    width: calc(100% - 2rem);
+    max-width: 48rem;
+    font-size: 48px;
+    font-weight: 700;
+    line-height: 1.1;
   }
 
-  .work__head > p {
-    margin-bottom: 0.2rem;
-    color: var(--color-foreground-variant);
-  }
+  #work-title > span { display: block; text-align: left; }
+  :global(html.work-reveal-pending) #work-title > span { visibility: hidden; }
+  .work-small { font-size: 24px; font-weight: 400; }
+  #work-title > span:nth-child(4) { text-align: center; }
+  #work-title > span:nth-child(2) { text-align: right; }
+  #work-title > span:nth-child(4),
+  .work-next > span:nth-child(4) { font-family: var(--serif); }
 
-  .work__photos {
-    --photo-gap: clamp(1.5rem, 3vw, 2.5rem);
-    --gallery-height: clamp(17rem, 32vw, 30rem);
+  .work-next { visibility: hidden; }
+  .work-next > span { display: block; text-align: left; }
+  .work-next > span:nth-child(1),
+  .work-next > span:nth-child(3) { text-align: center; }
+
+  .work-gallery { padding-block: clamp(3rem, 7vw, 7rem); }
+  .work-gallery__track {
+    position: relative;
     display: flex;
     align-items: flex-end;
-    gap: var(--photo-gap);
+    gap: clamp(0.75rem, 2vw, 2rem);
     overflow-x: auto;
-    padding: 1rem 0 2.5rem;
+    padding-inline: var(--gutter);
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
+    overscroll-behavior-x: contain;
   }
-
-  .work__photos::-webkit-scrollbar { display: none; }
-
-  .work__gallery--animated { overflow: hidden; }
-  .work__photos--animated {
-    width: max-content;
-    overflow: visible;
-    scroll-snap-type: none;
-    will-change: transform;
-  }
-
-  .work__gallery--native { view-timeline: --work-gallery block; }
-  .work__gallery--native .work__photos {
-    animation: work-scroll 1ms linear both;
-    animation-timeline: --work-gallery;
-    animation-range: entry 0% exit 100%;
-  }
-
-  @keyframes work-scroll {
-    to { transform: translateX(-600px); }
-  }
-
-  li {
-    flex: none;
-    height: var(--gallery-height);
+  .work-gallery__track::-webkit-scrollbar { display: none; }
+  .work-gallery__slide {
+    flex: 0 0 auto;
+    width: min(65vw, 27rem);
+    aspect-ratio: 3 / 4;
+    overflow: hidden;
     scroll-snap-align: start;
   }
+  .work-gallery__slide:nth-child(3n + 2) { width: min(76vw, 34rem); aspect-ratio: 1; }
+  .work-gallery__slide:nth-child(3n) { width: min(80vw, 38rem); aspect-ratio: 4 / 3; }
+  .work-gallery__slide img { width: 100%; height: 100%; object-fit: cover; }
+  .work-gallery__controls { display: flex; justify-content: flex-end; gap: 0.75rem; margin: 1.5rem var(--gutter) 0; }
+  .work-gallery__controls .icon-button { border-color: currentColor; }
 
-  .work__frame--1 { aspect-ratio: 3 / 4; }
-  .work__frame--2 { height: calc(var(--gallery-height) * 0.58); aspect-ratio: 4 / 3; }
-  .work__frame--3 { height: calc(var(--gallery-height) * 0.8); aspect-ratio: 1; }
-  .work__frame--4 { height: calc(var(--gallery-height) * 0.68); aspect-ratio: 5 / 4; }
+  @media (prefers-reduced-motion: reduce) {
+    #work-title, .work-next { grid-area: auto; }
+    .work-next { visibility: visible; }
+  }
+</style>
 
-  .work__photo {
-    display: block;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+<script>
+  import { gsap } from 'gsap';
+  import { SplitText } from 'gsap/SplitText';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+
+  gsap.registerPlugin(SplitText, ScrollTrigger);
+
+  const track = document.querySelector<HTMLElement>('#work-gallery-track');
+  const controls = document.querySelector<HTMLElement>('[data-work-controls]');
+  if (track && controls) {
+    const slides = Array.from(track.querySelectorAll<HTMLElement>('.work-gallery__slide'));
+    const move = (direction: number) => {
+      const padding = parseFloat(getComputedStyle(track).paddingLeft);
+      const current = slides.reduce((closest, slide, index) =>
+        Math.abs(slide.offsetLeft - padding - track.scrollLeft) < Math.abs(slides[closest].offsetLeft - padding - track.scrollLeft) ? index : closest, 0);
+      const target = slides[Math.max(0, Math.min(slides.length - 1, current + direction))];
+      track.scrollTo({ left: target.offsetLeft - padding, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    };
+    controls.hidden = false;
+    controls.querySelector('[data-work-prev]')?.addEventListener('click', () => move(-1));
+    controls.querySelector('[data-work-next]')?.addEventListener('click', () => move(1));
   }
 
-</style>
+  document.fonts.ready.then(() => gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+    document.querySelectorAll<HTMLElement>('#work-title > span').forEach((line) => {
+      SplitText.create(line, {
+        type: 'lines, words',
+        mask: 'lines',
+        onSplit(split) {
+          gsap.set(split.words, { yPercent: 100 });
+          return gsap.to(split.words, {
+            yPercent: 0,
+            duration: 0.8,
+            stagger: 0.1,
+            ease: 'power3.out',
+            scrollTrigger: { trigger: line, start: 'top 90%', once: true },
+          });
+        },
+      });
+    });
+    document.documentElement.classList.remove('work-reveal-pending');
+
+    const previousLines = gsap.utils.toArray<HTMLElement>('#work-title > span');
+    const nextLines = gsap.utils.toArray<HTMLElement>('.work-next > span');
+    const textCenter = (line: HTMLElement) => {
+      const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      let left = Infinity;
+      let right = -Infinity;
+      while (walker.nextNode()) {
+        range.selectNodeContents(walker.currentNode);
+        const bounds = range.getBoundingClientRect();
+        if (bounds.width) {
+          left = Math.min(left, bounds.left);
+          right = Math.max(right, bounds.right);
+        }
+      }
+      return (left + right) / 2;
+    };
+
+    gsap.set('.work-next', { visibility: 'visible' });
+    gsap.set(nextLines, { visibility: 'hidden' });
+    const transition = gsap.timeline({
+      scrollTrigger: { trigger: '#work', start: 'top 40%', toggleActions: 'play none none reverse', invalidateOnRefresh: true },
+    });
+    previousLines.forEach((line, index) => {
+      const nextLine = nextLines[index];
+      const distance = () =>
+        textCenter(nextLine) - Number(gsap.getProperty(nextLine, 'x'))
+        - textCenter(line) + Number(gsap.getProperty(line, 'x'));
+      transition
+        .to(line, { x: distance, duration: 1, ease: 'power4.inOut' }, 0)
+        .fromTo(nextLine, { x: () => -distance() }, { x: 0, duration: 1, ease: 'power4.inOut' }, 0)
+        .set(line, { visibility: 'hidden' }, 0.5)
+        .set(nextLine, { visibility: 'visible' }, 0.5);
+    });
+    transition.duration(0.6);
+  }));
+</script>

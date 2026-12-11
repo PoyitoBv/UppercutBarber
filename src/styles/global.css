@@ -1,17 +1,15 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-primary: #f2b632;
-  --color-secondary: #a92c32;
-  --color-tertiary: #33281f;
-  --color-surface: #171411;
-  --color-foreground: #f8f3e9;
-  --color-foreground-variant: #c4b9ab;
-  --color-divider: #433a31;
+  --color-primary: #d4af37;
+  --color-surface: #010100;
+  --color-surface-variant: #E1E0DA;
+  --color-foreground: #F8F3F8;
+  --color-foreground-variant: #010100;
 }
 
 :root {
-  --serif: 'Roboto Slab', Georgia, serif;
+  --serif: 'Cinzel', Georgia, serif;
   --gutter: clamp(1.25rem, 5vw, 5.5rem);
   --section-space: clamp(4.5rem, 9vw, 9rem);
   color-scheme: dark;
@@ -29,12 +27,12 @@ body {
   margin: 0;
   overscroll-behavior: none;
   color: var(--color-foreground);
-  font-family: system-ui, sans-serif;
+  font-family: 'Geist', system-ui, sans-serif;
   line-height: 1.55;
 }
 
 h1, h2, h3, h4 {
-  font-family: var(--serif);
+  font-family: inherit;
   font-weight: 450;
   letter-spacing: -0.055em;
   line-height: 1.03;

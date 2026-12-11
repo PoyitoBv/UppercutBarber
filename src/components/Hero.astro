@@ -1,21 +1,13 @@
----
-import Title from './widgets/Title.astro';
-import BookButton from './widgets/BookButton.astro';
----
 <section id="hero" class="hero wrap" aria-labelledby="hero-title">
-  <p class="hero__brand">M1 Barber</p>
-  <div class="hero__main">
-    <div class="hero__intro" data-reveal>
-      <Title as="h1" id="hero-title" trigger="manual"><span class="hero__title-line">Fresh cut,</span><br /><em>good day.</em></Title>
-      <p class="hero__subtitle" data-reveal-item>Haircuts, fades and beard trims done right, right here in Edinburgh.</p>
-    </div>
-    <div class="hero__booking" data-reveal>
-      <div class="hero__button" data-reveal-item>
-        <BookButton mode="expanded" />
-      </div>
-      <p class="hero__welcome" data-reveal-item>Walk in when it suits you</p>
-    </div>
+  <div class="hero__brand"><img src="/hero-logo.webp" alt="Uppercuts Barber" width="600" height="308" /></div>
+  <div class="hero__intro pt-[30lvh] md:pt-[40lvh]" data-reveal>
+    <h1 id="hero-title"><span class="hero__title-large">UPPERCUTS</span> BARBER</h1>
   </div>
+  <div class="hero__main">
+    <div class="hero__image"><div class="hero__parallax"></div></div>
+  </div>
+  <p class="hero__tagline">Look better, feel better</p>
+  <button class="hero__walkins" type="button" disabled>Walk-ins welcome</button>
 </section>
 
 <style>
@@ -25,153 +17,175 @@ import BookButton from './widgets/BookButton.astro';
     scroll-margin-top: 8rem;
   }
 
-  .hero::before {
+  .hero__image {
     position: absolute;
-    z-index: -1;
-    inset: 0 calc(-1 * var(--gutter));
-    background: url('/heroDesk.webp') center / cover no-repeat;
-    mask-image: linear-gradient(to bottom, transparent, black 15%, black 75%, transparent),
-      linear-gradient(to right, transparent, black 12%, black 88%, transparent);
-    mask-composite: intersect;
-    content: '';
+    inset: 0;
+    overflow: hidden;
   }
 
+  .hero__parallax {
+    position: absolute;
+    inset: -6% 0;
+    background: url('/hero.webp') center / cover no-repeat;
+  }
+
+  :global(html.is-loading) .hero__image { transform: scale(0.8); }
+
   .hero__main {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
-    min-height: clamp(28rem, 50vw, 48rem);
-    align-content: center;
-    gap: 0;
-    padding-block: clamp(1.5rem, 3.25vw, 3rem) clamp(2rem, 5.2vw, 5rem);
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    aspect-ratio: 16 / 9;
+    background: var(--color-surface-variant);
   }
 
   .hero__intro {
     position: relative;
     z-index: 1;
-    grid-column: 1 / -1;
-    text-align: center;
+    text-align: left;
   }
 
-  .hero__intro :global(.title__line) { margin-inline: auto; }
-
-  .hero__subtitle {
-    max-width: 30ch;
-    margin: 1.5rem auto 0;
-    color: var(--color-foreground-variant);
-    font-size: clamp(0.95rem, 1.55vw, 1.15rem);
-    line-height: 1.5;
-  }
-
-  h1 {
-    font-size: clamp(3.4rem, 6vw, 6.5rem);
-    font-weight: 450;
+  .hero__intro :global(h1) {
+    font-size: 7vw;
+    font-weight: 200;
     line-height: 1.03;
-    letter-spacing: -0.075em;
-  }
-
-  .hero__title-line {
-    position: relative;
-    z-index: 1;
+    letter-spacing: 0;
     white-space: nowrap;
-    font-size: clamp(2.1rem, 4vw, 4rem);
-    font-weight: 300;
-    letter-spacing: -0.03em;
   }
 
-  h1 em {
-    position: relative;
-    z-index: 0;
-    color: var(--color-primary);
-    font-family: inherit;
-    font-size: 1em;
-    font-style: normal;
+  .hero__title-large {
     font-weight: 700;
-    letter-spacing: inherit;
+    font-family: var(--serif);
+    font-size: 1.6em;
   }
 
-  .hero__booking {
-    grid-column: 1 / -1;
-    margin-top: clamp(1.4rem, 2.6vw, 2.25rem);
-    text-align: center;
+  .hero__tagline {
+    margin-top: 1rem;
+    font-size: 0.875rem;
   }
 
-  .hero__welcome {
-    margin: 1.25rem 0 0;
-    color: var(--color-foreground-variant);
-    font-size: clamp(0.95rem, 1.55vw, 1.15rem);
-  }
-
-  .hero__button { width: 10.75rem; margin-inline: auto; }
-  .hero__button :global(.book-button) {
-    background: #fff;
-    border-color: #fff;
-    color: var(--color-surface);
-    transition: none;
-  }
-  .hero__button :global(.book-button::before) { display: none; }
-  .hero__button :global(.book-button:hover),
-  .hero__button :global(.book-button:focus-visible) { color: var(--color-surface); }
-
-  .hero__brand {
-    padding-top: 1.5rem;
-    color: var(--color-primary);
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.17em;
-    text-align: center;
+  .hero__walkins {
+    display: block;
+    min-height: 3.25rem;
+    margin: 4rem auto 0;
+    padding: 0.65rem 1.5rem;
+    border: 1px solid var(--color-foreground);
+    color: var(--color-foreground);
+    font-size: 0.78rem;
+    font-weight: 750;
+    letter-spacing: 0.095em;
     text-transform: uppercase;
   }
 
+  .hero__brand {
+    position: absolute;
+    top: 0;
+    inset-inline: 0;
+    padding-top: 1.5rem;
+  }
+
+  .hero__brand img {
+    display: block;
+    width: 6rem;
+    height: auto;
+    margin-inline: auto;
+  }
+
   @media (max-width: 680px) {
-    .hero::before {
-      top: 5rem;
-      background-image: url('/heroVer.webp');
+    .hero__parallax {
       background-position: center top;
-      mask-image: linear-gradient(to bottom, transparent, black 15%, black 75%, transparent);
     }
 
-    .hero__main {
-      grid-template-columns: 1fr;
-      min-height: 49rem;
-      align-content: space-between;
-      padding-top: 3rem;
-    }
-
-    .hero__booking {
-      margin-top: 3.5rem;
-      text-align: center;
-    }
-    .hero__button { width: 100%; }
-    .hero__welcome { margin-top: 2rem; }
-    .hero__subtitle { max-width: 25ch; }
-    .hero__title-line { font-size: clamp(1.7rem, 9.2vw, 4.3rem); }
-    h1 { font-size: clamp(3rem, 12vw, 5rem); }
+    .hero__main { aspect-ratio: 4 / 3; }
   }
 
 </style>
 
 <script>
   import { gsap } from 'gsap';
+  import { SplitText } from 'gsap/SplitText';
   import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
-  gsap.registerPlugin(ScrollTrigger);
+  gsap.registerPlugin(SplitText, ScrollTrigger);
 
-  gsap.matchMedia().add({
-    desktop: '(min-width: 681px)',
-    mobile: '(max-width: 680px)',
-    motion: '(prefers-reduced-motion: no-preference)',
-  }, (context) => {
-    if (!context.conditions?.motion) return;
-
-    gsap.to(context.conditions.desktop ? '.hero__intro, .hero__booking' : '.hero__intro', {
-      y: context.conditions.desktop ? 45 : 100,
+  const intro = document.querySelector<HTMLElement>('.hero__intro');
+  const title = document.querySelector<HTMLElement>('#hero-title');
+  const heroContainer = document.querySelector<HTMLElement>('.hero__main');
+  const heroImage = document.querySelector<HTMLElement>('.hero__image');
+  const heroParallax = document.querySelector<HTMLElement>('.hero__parallax');
+  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+    if (!heroContainer || !heroParallax) return;
+    gsap.fromTo(heroParallax, { yPercent: -4 }, {
+      yPercent: 4,
       ease: 'none',
       scrollTrigger: {
-        trigger: '.hero',
-        start: 'clamp(top top)',
+        trigger: heroContainer,
+        start: 'clamp(top bottom)',
         end: 'bottom top',
         scrub: true,
       },
     });
   });
+  if (title && heroImage && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    title.addEventListener('title:reveal', () => {
+      gsap.fromTo(heroImage, { scale: 0.8 }, {
+        scale: 1,
+        duration: 0.4,
+        ease: 'power3.out',
+      });
+    }, { once: true });
+  }
+  const measure = document.createElement('canvas').getContext('2d');
+  if (intro && title && measure) {
+    const fitTitle = () => {
+      const fontFamily = getComputedStyle(title).fontFamily;
+      measure.font = `700 160px ${getComputedStyle(title.querySelector('.hero__title-large')!).fontFamily}`;
+      const uppercutsWidth = measure.measureText('UPPERCUTS').width;
+      measure.font = `700 100px ${fontFamily}`;
+      const textWidth = uppercutsWidth + measure.measureText(' BARBER').width;
+      if (textWidth) title.style.fontSize = `${intro.clientWidth * 100 / textWidth}px`;
+    };
+    new ResizeObserver(fitTitle).observe(intro);
+    document.fonts.ready.then(fitTitle);
+    fitTitle();
+  }
+
+  if (title && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    let animation: gsap.core.Timeline | undefined;
+    let revealed = title.hasAttribute('data-title-ready');
+
+    SplitText.create(title, {
+      type: 'lines, words, chars',
+      mask: 'lines',
+      charsClass: 'hero__char',
+      autoSplit: true,
+      onSplit(split) {
+        const words = split.words.map(word => Array.from(word.querySelectorAll<HTMLElement>('.hero__char')));
+        const initials = words.map(chars => chars[0]).filter((char): char is HTMLElement => !!char);
+        const first = initials[0]?.getBoundingClientRect();
+        const second = initials[1]?.getBoundingClientRect();
+
+        gsap.set(words.flatMap(chars => chars.slice(1)), { yPercent: 120 });
+        if (first) gsap.set(initials[0], { x: window.innerWidth / 2 - (first.left + first.width / 2) });
+        if (first && second) gsap.set(initials[1], { x: window.innerWidth / 2 + first.width / 2 - second.left });
+
+        animation = gsap.timeline({ paused: !revealed });
+        animation.to(initials, { x: 0, duration: 0.8, ease: 'power3.inOut' });
+        words.forEach(chars => {
+          animation!.to(chars.slice(1), {
+            yPercent: 0,
+            duration: 0.6,
+            stagger: 0.04,
+            ease: 'power4.out',
+          }, 0.8);
+        });
+        return animation;
+      },
+    });
+
+    title.addEventListener('title:reveal', () => {
+      revealed = true;
+      animation?.play();
+    }, { once: true });
+  }
 </script>

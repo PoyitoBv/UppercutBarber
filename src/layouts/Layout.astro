@@ -7,19 +7,19 @@ interface Props {
 }
 
 const { title } = Astro.props;
-const description = "Fresh haircuts, fades and beard trims at M1 Barber in Edinburgh. Book a slot or walk in when it suits you.";
+const description = "Haircuts, skin fades and beard trims at Uppercuts Barber in Oxgangs, Edinburgh. Call to book or walk in.";
 const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site) : undefined;
-const socialImage = Astro.site ? new URL('/chair.webp', Astro.site) : undefined;
+const socialImage = Astro.site ? new URL('/hero.webp', Astro.site) : undefined;
 const business = {
   '@context': 'https://schema.org',
   '@type': 'BarberShop',
-  name: "M1 Barber",
+  name: "Uppercuts Barber",
   ...(canonical && { url: canonical.href }),
   address: {
     '@type': 'PostalAddress',
-    streetAddress: '130a Slateford Rd',
+    streetAddress: '4A Oxgangs Broadway',
     addressLocality: 'Edinburgh',
-    postalCode: 'EH14 1LR',
+    postalCode: 'EH13 9LQ',
     addressCountry: 'GB',
   },
 };
@@ -31,13 +31,14 @@ const business = {
     <meta charset="UTF-8" />
     <script is:inline>document.documentElement.classList.add('is-loading', 'hero-entering');</script>
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#171411" />
+    <meta name="theme-color" content="#010100" />
+    <link rel="icon" type="image/png" href="/favicon-64.png" />
     <title>{title}</title>
     <meta name="description" content={description} />
     {canonical && <link rel="canonical" href={canonical.href} />}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Roboto+Slab:wght@400;700;900&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400..900&family=Geist:wght@100..900&display=swap" rel="stylesheet" />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />

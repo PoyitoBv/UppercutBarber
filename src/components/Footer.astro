@@ -1,24 +1,18 @@
----
-import Logo from './widgets/Logo.astro';
----
-
 <footer class="site-footer mt-24">
   <div class="wrap">
     <div class="site-footer__brand" data-reveal>
-      <Logo mode="large" />
+      <a href="#hero" aria-label="Uppercuts Barber, back to top">
+        <img src="/logoBig.webp" alt="Uppercuts Barber" width="738" height="438" />
+      </a>
     </div>
     <div class="site-footer__contact" data-reveal>
       <div>
         <h3>Phone</h3>
-        <a href="tel:+441310000000">+44 131 000 0000</a>
-      </div>
-      <div>
-        <h3>Email</h3>
-        <a href="mailto:info@mos-sharp-style-barber.co.uk">info@mos-sharp-style-barber.co.uk</a>
+        <span><a href="tel:07492933396">07492933396</a> / <a href="tel:07577796357">07577796357</a></span>
       </div>
       <div>
         <h3>Follow us</h3>
-        <a href="https://www.tiktok.com/@mos_sharpstylebarber?_t=ZN-8x0mqK8TmoY&amp;_r=1" target="_blank" rel="noopener noreferrer">TikTok</a>
+        <a href="https://www.facebook.com/profile.php?id=61553028842343" target="_blank" rel="noopener noreferrer">Facebook</a>
       </div>
     </div>
     <div class="site-footer__details">
@@ -47,14 +41,30 @@ import Logo from './widgets/Logo.astro';
   }
 
   .site-footer__contact {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1.5rem clamp(1.5rem, 4vw, 4rem);
+    display: grid;
+    gap: 1rem;
     padding-block: clamp(2rem, 4vw, 4rem) 2rem;
   }
 
+  .site-footer__brand a {
+    width: min(100%, 600px);
+  }
+
+  .site-footer__brand img {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+
+  .site-footer__contact > div {
+    display: grid;
+    grid-template-columns: 6rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 1rem;
+  }
+
   .site-footer__contact h3 {
-    margin-bottom: 0.55rem;
+    margin: 0;
     color: var(--color-primary);
     font-size: 0.73rem;
     font-weight: 750;
@@ -65,7 +75,7 @@ import Logo from './widgets/Logo.astro';
   .site-footer__contact a {
     font-size: 0.9rem;
     text-decoration: underline;
-    text-decoration-color: #9d8266;
+    text-decoration-color: #E1E0DA;
     text-underline-offset: 0.24em;
     overflow-wrap: anywhere;
   }

@@ -16,7 +16,7 @@ const estilos = [
   <div class="work-gallery">
   <div class="work-gallery__carousel">
     <Carousel
-      items={estilos.map(({ imagen, alt }) => ({ src: imagen, alt }))}
+      items={Array.from({ length: 3 }, () => estilos).flat().map(({ imagen, alt }) => ({ src: imagen, alt }))}
       preset="panorama"
       intro="rise"
       cardWidth={230}
@@ -26,7 +26,7 @@ const estilos = [
       gap={25}
       tilt={0}
       curve={1}
-      perspective={1800}
+      perspective={1200}
       autoplay="drift"
       interval={3}
       direction="left"

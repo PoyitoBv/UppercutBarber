@@ -450,7 +450,7 @@ const CircularCarousel = ({
     layout,
     axis,
     tilt: tiltValue,
-    perspective: layout.inward ? radius : (perspective ?? layout.perspective),
+    perspective: perspective ?? (layout.inward ? radius : layout.perspective),
     cardW,
     cardH,
     intro: reduced ? 'none' : intro in INTRO_LENGTH ? intro : 'rise',
@@ -721,7 +721,7 @@ const CircularCarousel = ({
         camera.style.transform = `translate3d(0, 0, ${-R}px) rotateY(${s.tilt + state.yaw}deg) rotateX(${state.pitch}deg)`;
         ring.style.transform = `rotateX(${-angle}deg)`;
       } else if (s.layout.inward) {
-        camera.style.transform = `translate3d(0, 0, ${s.perspective - 1}px) rotateX(${s.tilt + state.pitch}deg) rotateY(${state.yaw}deg)`;
+        camera.style.transform = `translate3d(0, 0, ${s.radius - 1}px) rotateX(${s.tilt + state.pitch}deg) rotateY(${state.yaw}deg)`;
         ring.style.transform = `rotateY(${angle}deg)`;
       } else {
         camera.style.transform = `translate3d(0, 0, ${-R}px) rotateX(${s.tilt + state.pitch}deg) rotateY(${state.yaw}deg)`;

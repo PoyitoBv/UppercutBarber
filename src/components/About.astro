@@ -1,23 +1,156 @@
+---
+import Title from './widgets/Title.astro';
+import GoldText from './widgets/GoldText.astro';
+---
+
 <section id="about" class="about section-pad mt-40" aria-labelledby="about-title">
   <div class="wrap about__content">
-    <h2 id="about-title">More than a haircut.</h2>
-    <p class="about__description">We believe a great cut is about more than how you look. It's about how you feel. We take pride in the details, listen to what makes you you, and make sure you leave feeling your best.</p>
+    <div class="about__heading">
+      <Title id="about-title">Our Mindset</Title>
+    </div>
+    <div class="about__description">
+      <GoldText as="span" class="about__quote" aria-hidden="true">“</GoldText>
+      <div class="about__paragraph"><p>We believe a great cut is about more than how you look. It's about how you feel.</p></div>
+      <div class="about__paragraph"><p>We take pride in the details, listen to what makes you you, and make sure you leave feeling your best.</p></div>
+    </div>
   </div>
 </section>
 
 <style>
-  .about { text-align: center; }
   .about__content { max-width: 52rem; }
-  h2 {
+  .about__heading {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
     margin-top: 1.25rem;
-    font-size: clamp(2.75rem, 6.2vw, 6.75rem);
-    text-wrap: balance;
+  }
+  .about__heading::after {
+    flex: 1;
+    min-width: 2rem;
+    height: 2px;
+    background: linear-gradient(to left, transparent, var(--color-primary));
+    content: '';
+  }
+  .about :global(h2) {
+    font-family: var(--serif);
+    font-size: clamp(2rem, 4vw, 4rem);
   }
   .about__description {
+    position: relative;
     max-width: 38rem;
-    margin: 2rem auto 0;
-    font-size: clamp(1.1rem, 2vw, 1.4rem);
+    margin: 2rem 0 0 clamp(2rem, 12vw, 10rem);
+    font-size: clamp(1.5rem, 3vw, 2.25rem);
+    font-weight: 300;
     line-height: 1.6;
-    text-wrap: balance;
+  }
+  .about__description :global(.about__quote) {
+    position: absolute;
+    top: 0;
+    right: calc(100% + 0.5rem);
+    font-family: var(--serif);
+    font-size: clamp(3rem, 6vw, 5rem);
+    line-height: 1;
+  }
+  .about__paragraph { position: relative; }
+  .about__paragraph + .about__paragraph { margin-top: 1.5rem; }
+  .about__paragraph.is-animated > p:first-child { opacity: 0.2; }
+  .about__paragraph :global(.about__paragraph-overlay) {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
   }
 </style>
+
+<script>
+  import { gsap } from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  import { SplitText } from 'gsap/SplitText';
+
+  gsap.registerPlugin(ScrollTrigger, SplitText);
+
+  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+    const paragraphs = document.querySelectorAll<HTMLElement>('.about__paragraph');
+    const splits: SplitText[] = [];
+    const overlays: HTMLElement[] = [];
+    const lineGroups: { base: Element[]; overlay: Element[] }[] = [];
+    const description = document.querySelector<HTMLElement>('.about__description');
+    let entrance: gsap.core.Timeline | undefined;
+    let reveal: gsap.core.Tween | undefined;
+    let scheduled = false;
+    let active = true;
+    let entered = false;
+
+    const updateAnimations = () => {
+      if (scheduled) return;
+      scheduled = true;
+      queueMicrotask(() => {
+        scheduled = false;
+        if (!active || !description) return;
+        entrance?.scrollTrigger?.kill();
+        entrance?.kill();
+        reveal?.scrollTrigger?.kill();
+        reveal?.kill();
+
+        const pairs = lineGroups.flatMap((group) => group.base.map((line, index) => [line, group.overlay[index]].filter(Boolean)));
+        const foreground = lineGroups.flatMap((group) => group.overlay);
+        entrance = gsap.timeline({
+          scrollTrigger: { trigger: description, start: 'top 90%', once: true },
+          onComplete: () => { entered = true; },
+        });
+        pairs.forEach((pair, index) => entrance!.from(pair, { yPercent: 100, duration: 0.8, ease: 'power3.out' }, index * 0.1));
+        if (entered) entrance.progress(1);
+        reveal = gsap.fromTo(foreground, { clipPath: 'inset(0 100% 0 0)' }, {
+          clipPath: 'inset(0 0% 0 0)',
+          duration: 1,
+          stagger: 1,
+          ease: 'none',
+          scrollTrigger: { trigger: description, start: 'top 60%', end: 'top 30%', scrub: 2 },
+        });
+      });
+    };
+
+    paragraphs.forEach((paragraph, index) => {
+      lineGroups[index] = { base: [], overlay: [] };
+      const original = paragraph.querySelector('p');
+      if (!original) return;
+      const overlay = original.cloneNode(true) as HTMLElement;
+      overlay.classList.add('about__paragraph-overlay');
+      overlay.setAttribute('aria-hidden', 'true');
+      paragraph.appendChild(overlay);
+      overlays.push(overlay);
+
+      splits.push(SplitText.create(original, {
+        type: 'lines',
+        mask: 'lines',
+        autoSplit: true,
+        onSplit(split) {
+          lineGroups[index].base = split.lines;
+          updateAnimations();
+        },
+      }));
+
+      splits.push(SplitText.create(overlay, {
+        type: 'lines',
+        mask: 'lines',
+        autoSplit: true,
+        aria: 'none',
+        onSplit(split) {
+          lineGroups[index].overlay = split.lines;
+          updateAnimations();
+        },
+      }));
+      paragraph.classList.add('is-animated');
+    });
+
+    return () => {
+      active = false;
+      entrance?.scrollTrigger?.kill();
+      entrance?.kill();
+      reveal?.scrollTrigger?.kill();
+      reveal?.kill();
+      splits.forEach((split) => split.revert());
+      overlays.forEach((overlay) => overlay.remove());
+      paragraphs.forEach((paragraph) => paragraph.classList.remove('is-animated'));
+    };
+  });
+</script>

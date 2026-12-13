@@ -1,13 +1,25 @@
+---
+import Title from './widgets/Title.astro';
+import GoldText from './widgets/GoldText.astro';
+import BookButton from './widgets/BookButton.astro';
+---
 <section id="hero" class="hero wrap" aria-labelledby="hero-title">
-  <div class="hero__brand"><img src="/hero-logo.webp" alt="Uppercuts Barber" width="600" height="308" /></div>
-  <div class="hero__intro pt-[30lvh] md:pt-[40lvh]" data-reveal>
-    <h1 id="hero-title"><span class="hero__title-large">UPPERCUTS</span> BARBER</h1>
+  <div class="hero__brand">
+    <div class="hero__brand-mark">
+      <img src="/hero-logo.webp" alt="Uppercuts Barber" width="600" height="308" />
+      <span aria-hidden="true">UPPERCUTS</span>
+    </div>
   </div>
   <div class="hero__main">
-    <div class="hero__image"><div class="hero__parallax"></div></div>
+    <div class="hero__intro" data-reveal>
+      <GoldText class="hero__est">EST. 2023</GoldText>
+      <Title as="h1" id="hero-title" trigger="manual" animateLetterSpacing>A distinguished<span class="hero__title-space"> </span><br class="hero__title-break" />look.</Title>
+    </div>
+    <div class="hero__booking" data-reveal>
+      <div class="hero__book-button" data-reveal-item><BookButton /></div>
+      <p class="hero__welcome" data-reveal-item>Walk-ins Welcome</p>
+    </div>
   </div>
-  <p class="hero__tagline">Look better, feel better</p>
-  <button class="hero__walkins" type="button" disabled>Walk-ins welcome</button>
 </section>
 
 <style>
@@ -17,175 +29,128 @@
     scroll-margin-top: 8rem;
   }
 
-  .hero__image {
+  .hero::before {
     position: absolute;
-    inset: 0;
-    overflow: hidden;
+    z-index: -1;
+    inset: 0 calc(-1 * var(--gutter));
+    background: url('/heroDesk.webp') center / cover no-repeat;
+    mask-image: linear-gradient(to bottom, transparent, black 15%, black 75%, transparent),
+      linear-gradient(to right, transparent, black 12%, black 88%, transparent);
+    mask-composite: intersect;
+    content: '';
   }
-
-  .hero__parallax {
-    position: absolute;
-    inset: -6% 0;
-    background: url('/hero.webp') center / cover no-repeat;
-  }
-
-  :global(html.is-loading) .hero__image { transform: scale(0.8); }
 
   .hero__main {
-    position: relative;
-    isolation: isolate;
-    overflow: hidden;
-    aspect-ratio: 16 / 9;
-    background: var(--color-surface-variant);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.06fr);
+    grid-template-rows: auto 1fr;
+    min-height: calc(100svh - 4.6rem);
+    gap: 0;
+    padding-block: max(2rem, calc(33svh - 4.6rem)) 1rem;
   }
 
   .hero__intro {
     position: relative;
     z-index: 1;
-    text-align: left;
+    grid-column: 1 / -1;
+    text-align: center;
   }
+
+  .hero__intro :global(.title__line) { margin-inline: auto; }
+  .hero__intro :global(.hero__est) { margin-bottom: 0.75rem; font-size: 0.75rem; }
+
+  .hero__title-break { display: none; }
 
   .hero__intro :global(h1) {
-    font-size: 7vw;
-    font-weight: 200;
-    line-height: 1.03;
-    letter-spacing: 0;
-    white-space: nowrap;
-  }
-
-  .hero__title-large {
-    font-weight: 700;
     font-family: var(--serif);
-    font-size: 1.6em;
+    font-size: clamp(2rem, 7vw, 6.5rem);
+    font-weight: 700;
+    line-height: 1.03;
+    letter-spacing: -0.075em;
   }
 
-  .hero__tagline {
-    margin-top: 1rem;
-    font-size: 0.875rem;
+  .hero__booking {
+    grid-column: 1 / -1;
+    align-self: end;
+    margin-top: clamp(1.4rem, 2.6vw, 2.25rem);
+    text-align: center;
   }
 
-  .hero__walkins {
-    display: block;
-    min-height: 3.25rem;
-    margin: 4rem auto 0;
-    padding: 0.65rem 1.5rem;
-    border: 1px solid var(--color-foreground);
+  .hero__welcome {
+    margin: 1.25rem 0 0;
     color: var(--color-foreground);
-    font-size: 0.78rem;
-    font-weight: 750;
-    letter-spacing: 0.095em;
-    text-transform: uppercase;
+    font-size: clamp(0.95rem, 1.55vw, 1.15rem);
   }
+
+  .hero__book-button { margin-top: 1rem; }
 
   .hero__brand {
-    position: absolute;
-    top: 0;
-    inset-inline: 0;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
     padding-top: 1.5rem;
   }
 
-  .hero__brand img {
+  .hero__brand::before,
+  .hero__brand::after {
+    flex: 1;
+    height: 2px;
+    content: '';
+  }
+
+  .hero__brand::before { background: linear-gradient(to right, transparent, var(--color-primary)); }
+  .hero__brand::after { background: linear-gradient(to left, transparent, var(--color-primary)); }
+
+  .hero__brand-mark { text-align: center; }
+  .hero__brand-mark img { display: block; width: 3.5rem; height: auto; margin-inline: auto; }
+  .hero__brand-mark span {
     display: block;
-    width: 6rem;
-    height: auto;
-    margin-inline: auto;
+    color: var(--color-primary);
+    font-family: var(--serif);
+    font-size: 0.9rem;
   }
 
   @media (max-width: 680px) {
-    .hero__parallax {
+    .hero::before {
+      top: 5rem;
+      background-image: url('/heroVer.webp');
       background-position: center top;
+      mask-image: linear-gradient(to bottom, transparent, black 15%, black 75%, transparent);
     }
 
-    .hero__main { aspect-ratio: 4 / 3; }
+    .hero__main {
+      grid-template-columns: 1fr;
+    }
+
+    .hero__title-space { display: none; }
+    .hero__title-break { display: block; }
+    .hero__intro :global(h1) { font-size: clamp(2.4rem, 9vw, 4.5rem); }
   }
 
 </style>
 
 <script>
   import { gsap } from 'gsap';
-  import { SplitText } from 'gsap/SplitText';
   import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
-  gsap.registerPlugin(SplitText, ScrollTrigger);
+  gsap.registerPlugin(ScrollTrigger);
 
-  const intro = document.querySelector<HTMLElement>('.hero__intro');
-  const title = document.querySelector<HTMLElement>('#hero-title');
-  const heroContainer = document.querySelector<HTMLElement>('.hero__main');
-  const heroImage = document.querySelector<HTMLElement>('.hero__image');
-  const heroParallax = document.querySelector<HTMLElement>('.hero__parallax');
-  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
-    if (!heroContainer || !heroParallax) return;
-    gsap.fromTo(heroParallax, { yPercent: -4 }, {
-      yPercent: 4,
+  gsap.matchMedia().add({
+    desktop: '(min-width: 681px)',
+    mobile: '(max-width: 680px)',
+    motion: '(prefers-reduced-motion: no-preference)',
+  }, (context) => {
+    if (!context.conditions?.motion) return;
+
+    gsap.to(context.conditions.desktop ? '.hero__intro, .hero__booking' : '.hero__intro', {
+      y: context.conditions.desktop ? 45 : 100,
       ease: 'none',
       scrollTrigger: {
-        trigger: heroContainer,
-        start: 'clamp(top bottom)',
+        trigger: '.hero',
+        start: 'clamp(top top)',
         end: 'bottom top',
         scrub: true,
       },
     });
   });
-  if (title && heroImage && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-    title.addEventListener('title:reveal', () => {
-      gsap.fromTo(heroImage, { scale: 0.8 }, {
-        scale: 1,
-        duration: 0.4,
-        ease: 'power3.out',
-      });
-    }, { once: true });
-  }
-  const measure = document.createElement('canvas').getContext('2d');
-  if (intro && title && measure) {
-    const fitTitle = () => {
-      const fontFamily = getComputedStyle(title).fontFamily;
-      measure.font = `700 160px ${getComputedStyle(title.querySelector('.hero__title-large')!).fontFamily}`;
-      const uppercutsWidth = measure.measureText('UPPERCUTS').width;
-      measure.font = `700 100px ${fontFamily}`;
-      const textWidth = uppercutsWidth + measure.measureText(' BARBER').width;
-      if (textWidth) title.style.fontSize = `${intro.clientWidth * 100 / textWidth}px`;
-    };
-    new ResizeObserver(fitTitle).observe(intro);
-    document.fonts.ready.then(fitTitle);
-    fitTitle();
-  }
-
-  if (title && window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-    let animation: gsap.core.Timeline | undefined;
-    let revealed = title.hasAttribute('data-title-ready');
-
-    SplitText.create(title, {
-      type: 'lines, words, chars',
-      mask: 'lines',
-      charsClass: 'hero__char',
-      autoSplit: true,
-      onSplit(split) {
-        const words = split.words.map(word => Array.from(word.querySelectorAll<HTMLElement>('.hero__char')));
-        const initials = words.map(chars => chars[0]).filter((char): char is HTMLElement => !!char);
-        const first = initials[0]?.getBoundingClientRect();
-        const second = initials[1]?.getBoundingClientRect();
-
-        gsap.set(words.flatMap(chars => chars.slice(1)), { yPercent: 120 });
-        if (first) gsap.set(initials[0], { x: window.innerWidth / 2 - (first.left + first.width / 2) });
-        if (first && second) gsap.set(initials[1], { x: window.innerWidth / 2 + first.width / 2 - second.left });
-
-        animation = gsap.timeline({ paused: !revealed });
-        animation.to(initials, { x: 0, duration: 0.8, ease: 'power3.inOut' });
-        words.forEach(chars => {
-          animation!.to(chars.slice(1), {
-            yPercent: 0,
-            duration: 0.6,
-            stagger: 0.04,
-            ease: 'power4.out',
-          }, 0.8);
-        });
-        return animation;
-      },
-    });
-
-    title.addEventListener('title:reveal', () => {
-      revealed = true;
-      animation?.play();
-    }, { once: true });
-  }
 </script>

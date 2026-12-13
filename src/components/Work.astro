@@ -1,4 +1,7 @@
 ---
+import Carousel from './widgets/carousel.astro';
+import Title from './widgets/Title.astro';
+
 const estilos = [
   { imagen: '/photos/0a524c6d-9606-4955-976c-b9cf6fb9dab8.webp', width: 738, height: 759, alt: 'Short textured haircut with a fade' },
   { imagen: '/photos/55405168-14eb-4bfa-bdfb-06cdd15cd9ef.webp', width: 738, height: 887, alt: 'Textured dark haircut with faded sides' },
@@ -7,169 +10,61 @@ const estilos = [
   { imagen: '/photos/8883ebac-493e-4354-9453-f942c46b8583.webp', width: 738, height: 895, alt: 'Straight dark haircut with a taper fade' },
 ];
 ---
-<script is:inline>
-  if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-    document.documentElement.classList.add('work-reveal-pending');
-  }
-</script>
-<section id="work" class="mt-48" aria-labelledby="work-title">
-  <h2 id="work-title"><span>Style <span class="work-small">is</span></span><span>personal.</span><span>Excellence <span class="work-small">is our</span></span><span>standard.</span></h2>
-  <p class="work-next"><span>Take <span class="work-small">a</span></span><span>look</span><span>at some <span class="work-small">of our</span></span><span>work.</span></p>
-</section>
+<section id="work" class="mt-48 mb-48" aria-labelledby="work-title">
+  <Title id="work-title" class="-mb-40 text-3xl">Our work</Title>
 
-<div class="work-gallery" role="region" aria-label="Our work" aria-roledescription="carousel">
-  <div class="work-gallery__track" id="work-gallery-track" tabindex="0" aria-label="Haircut photos">
-    {estilos.map((estilo) => (
-      <div class="work-gallery__slide">
-        <img src={estilo.imagen} alt={estilo.alt} width={estilo.width} height={estilo.height} loading="lazy" />
-      </div>
-    ))}
+  <div class="work-gallery">
+  <div class="work-gallery__carousel">
+    <Carousel
+      items={estilos.map(({ imagen, alt }) => ({ src: imagen, alt }))}
+      preset="panorama"
+      intro="rise"
+      cardWidth={230}
+      aspectRatio={1}
+      speed={14}
+      captions={false}
+      gap={25}
+      tilt={0}
+      curve={1}
+      perspective={1800}
+      autoplay="drift"
+      interval={3}
+      direction="left"
+      momentum={0.6}
+      snap={false}
+      pauseOnHover={true}
+      focusOnClick={false}
+      draggable={true}
+      parallax={0.3}
+      stretch={0.5}
+      fadeColor="#000000"
+      depthFade={0.55}
+      innerShade={0.6}
+      cornerRadius={0}
+    />
   </div>
-  <div class="work-gallery__controls" data-work-controls hidden>
-    <button class="icon-button" type="button" aria-label="Previous photo" aria-controls="work-gallery-track" data-work-prev><span class="arrow-icon arrow-icon--left" aria-hidden="true"></span></button>
-    <button class="icon-button" type="button" aria-label="Next photo" aria-controls="work-gallery-track" data-work-next><span class="arrow-icon" aria-hidden="true"></span></button>
   </div>
-</div>
+  <p class="work-description -mt-40">Style is <span>personal.</span><br />Excellence is our <span>standard.</span></p>
+</section>
 
 <style>
   #work {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    place-items: center;
     text-align: center;
     overflow-x: clip;
   }
 
-  #work-title, .work-next {
-    grid-area: 1 / 1;
-    width: calc(100% - 2rem);
-    max-width: 48rem;
-    font-size: 48px;
+  #work-title {
+    font-family: var(--serif);
     font-weight: 700;
     line-height: 1.1;
   }
 
-  #work-title > span { display: block; text-align: left; }
-  :global(html.work-reveal-pending) #work-title > span { visibility: hidden; }
-  .work-small { font-size: 24px; font-weight: 400; }
-  #work-title > span:nth-child(4) { text-align: center; }
-  #work-title > span:nth-child(2) { text-align: right; }
-  #work-title > span:nth-child(4),
-  .work-next > span:nth-child(4) { font-family: var(--serif); }
+  #work-title :global(.title__line) { margin-inline: auto; }
 
-  .work-next { visibility: hidden; }
-  .work-next > span { display: block; text-align: left; }
-  .work-next > span:nth-child(1),
-  .work-next > span:nth-child(3) { text-align: center; }
+  .work-description { max-width: 48rem; margin-inline: auto; padding-inline: 1rem; }
+  .work-description span { font-family: var(--serif); }
 
   .work-gallery { padding-block: clamp(3rem, 7vw, 7rem); }
-  .work-gallery__track {
-    position: relative;
-    display: flex;
-    align-items: flex-end;
-    gap: clamp(0.75rem, 2vw, 2rem);
-    overflow-x: auto;
-    padding-inline: var(--gutter);
-    scroll-snap-type: x mandatory;
-    scrollbar-width: none;
-    overscroll-behavior-x: contain;
-  }
-  .work-gallery__track::-webkit-scrollbar { display: none; }
-  .work-gallery__slide {
-    flex: 0 0 auto;
-    width: min(65vw, 27rem);
-    aspect-ratio: 3 / 4;
-    overflow: hidden;
-    scroll-snap-align: start;
-  }
-  .work-gallery__slide:nth-child(3n + 2) { width: min(76vw, 34rem); aspect-ratio: 1; }
-  .work-gallery__slide:nth-child(3n) { width: min(80vw, 38rem); aspect-ratio: 4 / 3; }
-  .work-gallery__slide img { width: 100%; height: 100%; object-fit: cover; }
-  .work-gallery__controls { display: flex; justify-content: flex-end; gap: 0.75rem; margin: 1.5rem var(--gutter) 0; }
-  .work-gallery__controls .icon-button { border-color: currentColor; }
+  .work-gallery__carousel { position: relative; width: 100%; height: 560px; }
 
-  @media (prefers-reduced-motion: reduce) {
-    #work-title, .work-next { grid-area: auto; }
-    .work-next { visibility: visible; }
-  }
 </style>
-
-<script>
-  import { gsap } from 'gsap';
-  import { SplitText } from 'gsap/SplitText';
-  import { ScrollTrigger } from 'gsap/ScrollTrigger';
-
-  gsap.registerPlugin(SplitText, ScrollTrigger);
-
-  const track = document.querySelector<HTMLElement>('#work-gallery-track');
-  const controls = document.querySelector<HTMLElement>('[data-work-controls]');
-  if (track && controls) {
-    const slides = Array.from(track.querySelectorAll<HTMLElement>('.work-gallery__slide'));
-    const move = (direction: number) => {
-      const padding = parseFloat(getComputedStyle(track).paddingLeft);
-      const current = slides.reduce((closest, slide, index) =>
-        Math.abs(slide.offsetLeft - padding - track.scrollLeft) < Math.abs(slides[closest].offsetLeft - padding - track.scrollLeft) ? index : closest, 0);
-      const target = slides[Math.max(0, Math.min(slides.length - 1, current + direction))];
-      track.scrollTo({ left: target.offsetLeft - padding, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
-    };
-    controls.hidden = false;
-    controls.querySelector('[data-work-prev]')?.addEventListener('click', () => move(-1));
-    controls.querySelector('[data-work-next]')?.addEventListener('click', () => move(1));
-  }
-
-  document.fonts.ready.then(() => gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
-    document.querySelectorAll<HTMLElement>('#work-title > span').forEach((line) => {
-      SplitText.create(line, {
-        type: 'lines, words',
-        mask: 'lines',
-        onSplit(split) {
-          gsap.set(split.words, { yPercent: 100 });
-          return gsap.to(split.words, {
-            yPercent: 0,
-            duration: 0.8,
-            stagger: 0.1,
-            ease: 'power3.out',
-            scrollTrigger: { trigger: line, start: 'top 90%', once: true },
-          });
-        },
-      });
-    });
-    document.documentElement.classList.remove('work-reveal-pending');
-
-    const previousLines = gsap.utils.toArray<HTMLElement>('#work-title > span');
-    const nextLines = gsap.utils.toArray<HTMLElement>('.work-next > span');
-    const textCenter = (line: HTMLElement) => {
-      const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
-      const range = document.createRange();
-      let left = Infinity;
-      let right = -Infinity;
-      while (walker.nextNode()) {
-        range.selectNodeContents(walker.currentNode);
-        const bounds = range.getBoundingClientRect();
-        if (bounds.width) {
-          left = Math.min(left, bounds.left);
-          right = Math.max(right, bounds.right);
-        }
-      }
-      return (left + right) / 2;
-    };
-
-    gsap.set('.work-next', { visibility: 'visible' });
-    gsap.set(nextLines, { visibility: 'hidden' });
-    const transition = gsap.timeline({
-      scrollTrigger: { trigger: '#work', start: 'top 40%', toggleActions: 'play none none reverse', invalidateOnRefresh: true },
-    });
-    previousLines.forEach((line, index) => {
-      const nextLine = nextLines[index];
-      const distance = () =>
-        textCenter(nextLine) - Number(gsap.getProperty(nextLine, 'x'))
-        - textCenter(line) + Number(gsap.getProperty(line, 'x'));
-      transition
-        .to(line, { x: distance, duration: 1, ease: 'power4.inOut' }, 0)
-        .fromTo(nextLine, { x: () => -distance() }, { x: 0, duration: 1, ease: 'power4.inOut' }, 0)
-        .set(line, { visibility: 'hidden' }, 0.5)
-        .set(nextLine, { visibility: 'visible' }, 0.5);
-    });
-    transition.duration(0.6);
-  }));
-</script>

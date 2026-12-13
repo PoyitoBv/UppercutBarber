@@ -1,8 +1,8 @@
 ---
 import FlexCarousel from './FlexCarousel';
-import type { FlexCarouselProps } from './FlexCarousel';
+import type { CircularCarouselProps } from './FlexCarousel';
 
-type Props = Omit<FlexCarouselProps, 'onChange' | 'onSelect'>;
+type Props = Omit<CircularCarouselProps, 'onChange' | 'onItemClick'>;
 
 const props = Astro.props;
 ---

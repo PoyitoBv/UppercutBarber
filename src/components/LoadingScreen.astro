@@ -1,6 +1,6 @@
 <div class="loading-screen" aria-hidden="true" data-loading-screen>
   <div class="loading-screen__fill"></div>
-  <span class="loading-screen__count" data-loading-count>00</span>
+  <span class="loading-screen__count">UPPERCUTS</span>
 </div>
 
 <style>
@@ -68,9 +68,11 @@
     background-clip: text;
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
-    font-size: clamp(6rem, 18vw, 18rem);
-    font-variant-numeric: tabular-nums;
+    font-family: var(--serif);
+    font-size: clamp(2rem, 10vw, 10rem);
+    font-weight: bold;
     line-height: 0.8;
+    white-space: nowrap;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -97,11 +99,9 @@
       new Promise<void>(resolve => setTimeout(resolve, 3000)),
     ]);
     const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const count = screen.querySelector<HTMLElement>('[data-loading-count]');
     const progress = new Promise<void>(resolve => {
       if (reducedMotion) {
         screen.style.setProperty('--loading-progress', '1');
-        if (count) count.textContent = '99';
         resolve();
         return;
       }
@@ -110,7 +110,6 @@
       const update = (now: number) => {
         const fraction = Math.min((now - start) / 1200, 1);
         screen.style.setProperty('--loading-progress', String(fraction));
-        if (count) count.textContent = String(Math.floor(fraction * 99)).padStart(2, '0');
         if (fraction < 1) requestAnimationFrame(update);
         else resolve();
       };

@@ -5,7 +5,7 @@ interface Props {
   mode?: 'compact' | 'expanded';
 }
 
-const { href = 'tel:07492933396', label = 'Book a slot', mode = 'compact' } = Astro.props;
+const { href = 'https://uppercuts-barbers.nearcut.com/', label = 'Book an appointment', mode = 'compact' } = Astro.props;
 ---
 
 <a href={href} class:list={['book-button', `book-button--${mode}`]}>
@@ -26,6 +26,9 @@ const { href = 'tel:07492933396', label = 'Book a slot', mode = 'compact' } = As
     gap: 1.6rem;
     padding: 0.65rem 0.95rem;
     border: 1px solid var(--color-primary);
+    background:
+      linear-gradient(45deg, var(--color-primary) 50%, transparent 50%) bottom left / 0.6rem 0.6rem no-repeat,
+      linear-gradient(225deg, var(--color-primary) 50%, transparent 50%) top right / 0.6rem 0.6rem no-repeat;
     color: var(--color-primary);
     font-size: 0.78rem;
     font-weight: 750;

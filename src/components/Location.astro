@@ -92,3 +92,37 @@
     .location__grid { grid-template-columns: 1fr; }
   }
 </style>
+
+<script>
+  import { gsap } from 'gsap';
+  import { ScrollTrigger } from 'gsap/ScrollTrigger';
+  import { SplitText } from 'gsap/SplitText';
+
+  gsap.registerPlugin(ScrollTrigger, SplitText);
+
+  gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
+    const link = document.querySelector<HTMLElement>('#location address a');
+    if (!link) return;
+
+    const split = SplitText.create(link, {
+      type: 'lines',
+      mask: 'lines',
+      autoSplit: true,
+      onSplit(self) {
+        return gsap.from(self.lines, {
+          yPercent: 100,
+          duration: 0.8,
+          ease: 'power3.out',
+          stagger: 0.1,
+          scrollTrigger: {
+            trigger: link,
+            start: 'top 90%',
+            once: true,
+          },
+        });
+      },
+    });
+
+    return () => split.revert();
+  });
+</script>

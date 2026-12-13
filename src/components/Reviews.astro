@@ -11,25 +11,22 @@ const reviews = [
 <section id="reviews" class="reviews section-pad" aria-labelledby="reviews-title">
   <div class="reviews__grid wrap">
     <div class="reviews__aside" data-reveal>
-      <Title id="reviews-title">What people<br /> are saying</Title>
-      <div class="reviews__controls" data-review-controls data-reveal-item hidden>
-        <span class="reviews__index" data-review-index>01 / 04</span>
-        <div>
-          <button class="icon-button" type="button" aria-label="Previous review" aria-controls="review-quotes" data-review-prev><span class="arrow-icon arrow-icon--left" aria-hidden="true"></span></button>
-          <button class="icon-button" type="button" aria-label="Next review" aria-controls="review-quotes" data-review-next><span class="arrow-icon" aria-hidden="true"></span></button>
-        </div>
-      </div>
+      <Title id="reviews-title">Kind Words</Title>
+      <span class="reviews__index" data-review-index>01 / {String(reviews.length).padStart(2, '0')}</span>
     </div>
 
     <div class="reviews__content" data-reveal>
-      <span class="reviews__mark" aria-hidden="true" data-reveal-item>“</span>
-      <div id="review-quotes" class="reviews__quotes" aria-live="polite" data-reveal-item>
+      <div class="reviews__progress" data-review-progress aria-hidden="true" hidden><span></span></div>
+      <div class="reviews__body" data-reveal-item>
+        <span class="reviews__mark" aria-hidden="true">“</span>
+        <div id="review-quotes" class="reviews__quotes">
         {reviews.map((review) => (
           <blockquote data-review>
             <p>{review.text}</p>
             <footer>— {review.author}</footer>
           </blockquote>
         ))}
+        </div>
       </div>
     </div>
   </div>
@@ -38,15 +35,22 @@ const reviews = [
 <script>
   const quotes = document.querySelector<HTMLElement>('#review-quotes');
   const reviews = Array.from(quotes?.querySelectorAll<HTMLElement>('[data-review]') ?? []);
-  const controls = document.querySelector<HTMLElement>('[data-review-controls]');
-  const counter = controls?.querySelector<HTMLElement>('[data-review-index]');
+  const progress = document.querySelector<HTMLElement>('[data-review-progress]');
+  const progressFill = progress?.querySelector<HTMLElement>('span');
+  const counter = document.querySelector<HTMLElement>('[data-review-index]');
   const motion = window.matchMedia('(prefers-reduced-motion: no-preference)');
   let current = 0;
   let transition: Animation | undefined;
+  let timer: Animation | undefined;
+  let touchStartX = 0;
+  let touchStartY = 0;
+  let swiped = false;
+  let inView = false;
 
   function showReview(next: number, animate: boolean) {
     current = (next + reviews.length) % reviews.length;
     transition?.cancel();
+    timer?.cancel();
     reviews.forEach((review, index) => review.setAttribute('aria-hidden', String(index !== current)));
     if (counter) counter.textContent = `${String(current + 1).padStart(2, '0')} / ${String(reviews.length).padStart(2, '0')}`;
 
@@ -56,20 +60,71 @@ const reviews = [
         { duration: 350, easing: 'ease-out' },
       );
     }
+
+    if (progressFill) {
+      timer = progressFill.animate(
+        [{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }],
+        { duration: 10000, easing: 'linear', fill: 'forwards' },
+      );
+      timer.onfinish = () => showReview(current + 1, true);
+      if (document.hidden || !inView) timer.pause();
+    }
   }
 
-  if (quotes && controls && reviews.length) {
-    showReview(0, false);
+  if (quotes && progress && reviews.length) {
     quotes.dataset.ready = '';
-    controls.hidden = false;
-    controls.querySelector('[data-review-prev]')?.addEventListener('click', () => showReview(current - 1, true));
-    controls.querySelector('[data-review-next]')?.addEventListener('click', () => showReview(current + 1, true));
+    quotes.setAttribute('role', 'button');
+    quotes.setAttribute('tabindex', '0');
+    quotes.setAttribute('aria-label', 'Next review');
+    progress.hidden = false;
+    showReview(0, false);
+
+    quotes.addEventListener('click', () => {
+      if (swiped) { swiped = false; return; }
+      if (window.getSelection()?.toString()) return;
+      showReview(current + 1, true);
+    });
+    quotes.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        showReview(current + 1, true);
+      } else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        showReview(current + (event.key === 'ArrowRight' ? 1 : -1), true);
+      }
+    });
+    quotes.addEventListener('touchstart', (event) => {
+      touchStartX = event.changedTouches[0].clientX;
+      touchStartY = event.changedTouches[0].clientY;
+      swiped = false;
+    }, { passive: true });
+    quotes.addEventListener('touchend', (event) => {
+      const deltaX = event.changedTouches[0].clientX - touchStartX;
+      const deltaY = event.changedTouches[0].clientY - touchStartY;
+      if (Math.abs(deltaX) > 50 && Math.abs(deltaX) > Math.abs(deltaY)) {
+        swiped = true;
+        showReview(current + (deltaX < 0 ? 1 : -1), true);
+      }
+    }, { passive: true });
+    const updateTimer = () => {
+      if (document.hidden || !inView) timer?.pause();
+      else timer?.play();
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      inView = entry.isIntersecting;
+      updateTimer();
+    });
+    observer.observe(quotes);
+    document.addEventListener('visibilitychange', updateTimer);
     motion.addEventListener('change', () => transition?.cancel());
   }
 </script>
 
 <style>
   .reviews {
+    display: flex;
+    min-height: 100svh;
+    align-items: center;
     border-top: 1px solid var(--color-divider);
   }
 
@@ -80,41 +135,52 @@ const reviews = [
     align-items: start;
   }
 
-  h2 {
-    color: var(--color-primary);
-    font-size: clamp(2.5rem, 5.15vw, 5.5rem);
-  }
-
-  .reviews__controls {
+  .reviews__aside {
+    grid-column: 1 / -1;
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.65rem 1rem;
-    margin-top: 1.5rem;
-  }
-
-  .reviews__controls > div {
-    display: flex;
-    gap: 0.55rem;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
   }
 
   .reviews__index {
-    color: var(--color-foreground-variant);
+    flex-shrink: 0;
     font-size: 0.73rem;
     font-variant-numeric: tabular-nums;
     letter-spacing: 0.11em;
   }
 
-  .reviews__content {
+  .reviews__content { grid-column: 2; }
+
+  h2 {
+    color: var(--color-foreground);
+    font-family: var(--serif);
+    font-size: clamp(2.5rem, 5.15vw, 5.5rem);
+  }
+
+  .reviews__progress {
+    height: 1px;
+    background: var(--color-divider, #69513b);
+  }
+
+  .reviews__progress span {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: var(--color-primary);
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+
+  .reviews__body {
+    display: grid;
+    grid-template-columns: clamp(2.5rem, 5vw, 4rem) minmax(0, 1fr);
     padding-top: 1.6rem;
-    border-top: 1px solid var(--color-divider);
   }
 
   .reviews__mark {
-    display: block;
-    height: 2.8rem;
     color: var(--color-primary);
-    font-family: inherit;
+    font-family: var(--serif);
     font-size: 5.5rem;
     line-height: 0.95;
   }
@@ -122,12 +188,15 @@ const reviews = [
   .reviews__quotes {
     display: grid;
     gap: 1.5rem;
+    cursor: pointer;
+    touch-action: pan-y;
   }
 
   .reviews__quotes[data-ready] blockquote { grid-area: 1 / 1; }
   blockquote[aria-hidden='true'] { visibility: hidden; }
 
   blockquote p {
+    opacity: 0.6;
     white-space: pre-line;
     font-family: inherit;
     font-size: clamp(1.25rem, 2.65vw, 2.65rem);
@@ -147,6 +216,6 @@ const reviews = [
 
   @media (max-width: 760px) {
     .reviews__grid { grid-template-columns: 1fr; }
-    h2 br { display: none; }
+    .reviews__content { grid-column: 1; }
   }
 </style>

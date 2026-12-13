@@ -1,0 +1,28 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+
+interface Props extends HTMLAttributes<'p'> {
+  as?: 'p' | 'span' | 'small';
+}
+
+const { as: Tag = 'p', class: className, ...attributes } = Astro.props;
+---
+
+<Tag class:list={['gold-text', className]} {...attributes}><slot /></Tag>
+
+<style>
+  .gold-text {
+    color: #d8b777;
+    font-size: 0.875rem;
+    line-height: 1.5;
+  }
+
+  @supports (background-clip: text) or (-webkit-background-clip: text) {
+    .gold-text {
+      background-image: linear-gradient(180deg, #f8e8bd 0%, #d9b875 35%, #a77b3f 55%, #e9ce91 78%, #b58a4e 100%);
+      background-clip: text;
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+  }
+</style>

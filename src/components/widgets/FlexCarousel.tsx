@@ -1,372 +1,299 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties } from 'react';
-import { Renderer, Program, Mesh, Triangle, Plane, Texture, RenderTarget } from 'ogl';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 
-type BendPreset = 'liquid' | 'ribbon' | 'vortex' | 'arch';
-type CurlMode = 'twist' | 'rise' | 'fall';
-type CarouselIntro = 'rise' | 'bloom' | 'spin' | 'deal' | 'none';
-type CardFit = 'natural' | 'portrait' | 'square' | 'landscape';
-
-export interface FlexCarouselItem {
+export interface CircularCarouselItem {
   src: string;
   alt?: string;
   title?: string;
   subtitle?: string;
 }
 
-interface PresetValues {
-  lensWidth: number;
-  lensHeight: number;
-  tilt: number;
-  roundness: number;
-  bend: number;
-  reach: number;
-  curl: CurlMode;
-  dispersion: number;
-  liquid: number;
-  followCursor: boolean;
-}
+export type CircularCarouselPreset = 'cylinder' | 'orbit' | 'wheel' | 'panorama';
+export type CircularCarouselIntro = 'assemble' | 'rise' | 'spin' | 'none';
+export type CircularCarouselAutoplay = 'drift' | 'step' | 'off';
 
-export interface FlexCarouselProps extends Partial<PresetValues> {
-  items?: FlexCarouselItem[];
-  preset?: BendPreset;
-  intro?: CarouselIntro;
-  cardHeight?: number;
+export interface CircularCarouselProps {
+  items?: CircularCarouselItem[];
+  preset?: CircularCarouselPreset;
+  intro?: CircularCarouselIntro;
+  cardWidth?: number;
+  aspectRatio?: number;
   gap?: number;
-  radius?: number;
-  fit?: CardFit;
-  squeeze?: number;
-  focusOnClick?: boolean;
-  autoplay?: boolean;
+  curve?: number;
+  tilt?: number;
+  perspective?: number;
+  autoplay?: CircularCarouselAutoplay;
+  speed?: number;
   interval?: number;
+  direction?: 'left' | 'right';
+  draggable?: boolean;
+  momentum?: number;
+  snap?: boolean;
+  pauseOnHover?: boolean;
+  focusOnClick?: boolean;
+  parallax?: number;
+  stretch?: number;
+  depthFade?: number;
+  fadeColor?: string;
+  innerShade?: number;
+  cornerRadius?: number;
   captions?: boolean;
-  showCounter?: boolean;
-  showSubtitle?: boolean;
-  scrollDriven?: boolean;
-  scrollProgressSource?: string;
-  scrollSpeed?: number;
-  captureWheel?: boolean;
-  onChange?: (index: number, item: FlexCarouselItem) => void;
-  onSelect?: (index: number, item: FlexCarouselItem) => void;
+  onChange?: (index: number) => void;
+  onItemClick?: (item: CircularCarouselItem, index: number) => void;
   className?: string;
-  style?: CSSProperties;
+  style?: React.CSSProperties;
 }
 
-interface Settings extends PresetValues {
-  intro: CarouselIntro;
-  cardHeight: number;
-  gap: number;
+type Vec3 = [number, number, number];
+
+interface Layout {
+  axis: 'x' | 'y';
+  tilt: number;
+  perspective: number;
+  curve: number;
+  spread: number;
+  inward: boolean;
+  billboard: boolean;
+  backfaces: boolean;
+  window: number;
+}
+
+interface Tile {
+  index: number;
+  total: number;
+  start: number;
+  end: number;
+  size: number;
+  move: string;
+}
+
+interface Sample {
+  time: number;
+  angle: number;
+}
+
+interface Press {
+  id: number;
+  x: number;
+  y: number;
+  angle: number;
+  moved: boolean;
+  origin: number;
+  samples: Sample[];
+}
+
+interface CarouselState {
+  angle: number;
+  velocity: number;
+  target: number | null;
+  dir: number;
+  press: Press | null;
+  drag: boolean;
+  hover: boolean;
+  pointer: { inside: boolean; x: number; y: number };
+  yaw: number;
+  pitch: number;
+  intro: { type: CircularCarouselIntro; start: number } | null;
+  introDone: boolean;
+  holdUntil: number;
+  stepAt: number;
+  suppressClick: boolean;
+  wheelTimer: ReturnType<typeof setTimeout> | undefined;
+  fit: number;
+  shift: number;
+  drop: number;
+  last: number;
+}
+
+interface Settings {
+  count: number;
+  step: number;
   radius: number;
-  fit: CardFit;
-  squeeze: number;
-  focusOnClick: boolean;
-  autoplay: boolean;
-  interval: number;
-  captureWheel: boolean;
-}
-
-interface Slot {
-  item: FlexCarouselItem;
-  index: number;
-  texture: Texture;
-  aspect: number;
-  loaded: boolean;
-  failed: boolean;
-  ready: number;
-  color: number[];
-  image: number[];
-  dispose: () => void;
-}
-
-interface Metrics {
+  layout: Layout;
+  axis: 'x' | 'y';
+  tilt: number;
+  perspective: number;
+  cardW: number;
   cardH: number;
-  widths: number[];
-  centers: number[];
-  gap: number;
-  loop: number;
+  intro: CircularCarouselIntro;
+  autoplay: CircularCarouselAutoplay;
+  speed: number;
+  interval: number;
+  draggable: boolean;
+  momentum: number;
+  snap: boolean;
+  pauseOnHover: boolean;
+  parallax: number;
+  stretch: number;
+  depthFade: number;
+  captions: boolean;
+  reduced: boolean;
 }
 
-interface Instance {
-  index: number;
-  x0: number;
-  x1: number;
-  y0: number;
-  y1: number;
+interface IntroPose {
+  radius: number;
+  lift: number;
 }
 
-interface CardEffect {
-  alpha: number;
-  x: number;
-  y: number;
-  scale: number;
+interface Leaving {
+  id: number;
+  items: CircularCarouselItem[];
+  delays: number[];
 }
-
-interface IntroEffects {
-  sceneAlpha: number;
-  strength: number;
-  card: ((rel: number) => CardEffect) | null;
-}
-
-interface Draw {
-  i: number;
-  rel: number;
-  x: number;
-  y: number;
-  cw: number;
-  ch: number;
-  alpha: number;
-}
-
-interface Engine {
-  wake: () => void;
-  setItems: (items: FlexCarouselItem[]) => void;
-}
-
-interface Callbacks {
-  onChange?: (index: number, item: FlexCarouselItem) => void;
-  onSelect?: (index: number, item: FlexCarouselItem) => void;
-}
-
-const photo = (id: string) => `https://images.unsplash.com/${id}?w=1200&q=80&auto=format&fit=max`;
-
-const DEFAULT_ITEMS: FlexCarouselItem[] = [
-  {
-    src: photo('photo-1737071371043-761e02b1ef95'),
-    alt: 'An iridescent chrome sculpture of a head',
-    title: 'Iridescence'
-  },
-  {
-    src: photo('photo-1693645325828-62cd35c8da8f'),
-    alt: 'A person in dark clothes standing in front of a white backdrop',
-    title: 'White Room'
-  },
-  { src: photo('photo-1739056238917-d89cd05c48d5'), alt: 'A twisted chrome form on black', title: 'Liquid Metal' },
-  { src: photo('photo-1747191092806-c7da11881986'), alt: 'A clay bust shown in profile', title: 'Clay Study' },
-  { src: photo('photo-1605034313761-73ea4a0cfbf3'), alt: 'Black and white low top sneakers', title: 'Low Tops' },
-  { src: photo('photo-1495462911434-be47104d70fa'), alt: 'A woman in a wide black hat', title: 'Brim' },
-  {
-    src: photo('photo-1786835568925-20cd20007ed0'),
-    alt: 'Three swirling shapes in white, gold and silver on grey',
-    title: 'Three Forms'
-  },
-  { src: photo('photo-1770249196550-ff6c641165cb'), alt: 'A chrome humanoid sculpture', title: 'Automaton' },
-  {
-    src: photo('photo-1787181875088-087d612262a7'),
-    alt: 'A black textured sculpture with an opening at its center',
-    title: 'Obsidian'
-  },
-  {
-    src: photo('photo-1770062422885-2dfcbe8fb65b'),
-    alt: 'A woman in a white shirt crouching on a dark set',
-    title: 'Poise'
-  },
-  { src: photo('photo-1726910133626-9b573eca70ff'), alt: 'Black curved shapes stacked like a fan', title: 'Fins' },
-  { src: photo('photo-1604854574958-59047362c165'), alt: 'A white plaster bust on a black table', title: 'Plaster' }
-];
-
-const BEND_PRESETS: Record<BendPreset, PresetValues> = {
-  liquid: {
-    lensWidth: 0.74,
-    lensHeight: 1.18,
-    tilt: 62,
-    roundness: 1,
-    bend: 0.34,
-    reach: 0.38,
-    curl: 'twist',
-    dispersion: 0.45,
-    liquid: 0,
-    followCursor: false
-  },
-  ribbon: {
-    lensWidth: 0.8,
-    lensHeight: 0.8,
-    tilt: 0,
-    roundness: 1,
-    bend: 0.34,
-    reach: 0.34,
-    curl: 'twist',
-    dispersion: 0.4,
-    liquid: 0,
-    followCursor: false
-  },
-  vortex: {
-    lensWidth: 0.7,
-    lensHeight: 0.95,
-    tilt: 30,
-    roundness: 1,
-    bend: 0.46,
-    reach: 0.3,
-    curl: 'twist',
-    dispersion: 0.5,
-    liquid: 0,
-    followCursor: false
-  },
-  arch: {
-    lensWidth: 0.8,
-    lensHeight: 0.8,
-    tilt: 0,
-    roundness: 1,
-    bend: 0.3,
-    reach: 0.36,
-    curl: 'rise',
-    dispersion: 0.4,
-    liquid: 0,
-    followCursor: false
-  }
-};
 
 const STYLE = `
-@keyframes flex-carousel-title { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes flex-carousel-reveal { from { opacity: 0; } to { opacity: 1; } }
+@keyframes circular-carousel-title { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes circular-carousel-leave { from { opacity: 1; } to { opacity: 0; } }
+@keyframes circular-carousel-reveal { from { opacity: 0; } to { opacity: 1; } }
 `;
 
-const FIT_ASPECT: Record<string, number> = { portrait: 0.75, square: 1, landscape: 4 / 3 };
-const TAPS = 12;
-const PIXEL_BUDGET = 4.5e6;
-const INTRO_DURATION: Record<string, number> = { rise: 2.1, bloom: 1.6, spin: 2.2, deal: 1.5, fade: 0.35 };
-
-const wrap = (value: number, size: number) => ((((value + size / 2) % size) + size) % size) - size / 2;
-const clamp01 = (value: number) => Math.min(Math.max(value, 0), 1);
-const easeOut = (value: number) => 1 - Math.pow(1 - clamp01(value), 3);
-const easeOutQuint = (value: number) => 1 - Math.pow(1 - clamp01(value), 5);
-const easeInOut = (value: number) => {
-  const t = clamp01(value);
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const MASKS: Partial<Record<CircularCarouselPreset, string>> = {
+  wheel: 'linear-gradient(to bottom, transparent, #000000 18%, #000000 82%, transparent)',
+  panorama: 'linear-gradient(to right, transparent, #000000 12%, #000000 88%, transparent)'
 };
 
-const cardVertex = `#version 300 es
-in vec3 position;
-in vec2 uv;
-uniform vec4 uRect;
-uniform vec2 uResolution;
-out vec2 vUv;
-out vec2 vLocal;
-void main() {
-  vUv = uv;
-  vLocal = vec2(position.x, -position.y) * uRect.zw;
-  vec2 px = uRect.xy + vLocal;
-  gl_Position = vec4(px.x / uResolution.x * 2.0 - 1.0, 1.0 - px.y / uResolution.y * 2.0, 0.0, 1.0);
-}
-`;
+const photo = (id: string) => `https://images.unsplash.com/${id}?w=900&q=80&auto=format&fit=max&sat=-100`;
 
-const cardFragment = `#version 300 es
-precision highp float;
-uniform sampler2D tMap;
-uniform vec2 uSize;
-uniform vec2 uImage;
-uniform float uRadius;
-uniform float uAlpha;
-uniform float uReady;
-uniform float uShift;
-uniform float uDpr;
-uniform vec3 uPlaceholder;
-in vec2 vUv;
-in vec2 vLocal;
-out vec4 fragColor;
-
-float roundedBox(vec2 p, vec2 b, float r) {
-  vec2 q = abs(p) - b + r;
-  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r;
-}
-
-void main() {
-  float sd = roundedBox(vLocal, uSize * 0.5, min(uRadius, min(uSize.x, uSize.y) * 0.5));
-  float mask = clamp(0.5 - sd * uDpr, 0.0, 1.0);
-  vec2 local = vLocal / uSize + 0.5;
-  float cardAspect = uSize.x / uSize.y;
-  float imageAspect = uImage.x / max(uImage.y, 1.0);
-  vec2 scale = imageAspect > cardAspect ? vec2(cardAspect / imageAspect, 1.0) : vec2(1.0, imageAspect / cardAspect);
-  scale /= 1.08;
-  vec2 uv = vec2(local.x, 1.0 - local.y);
-  uv = (uv - 0.5) * scale + 0.5;
-  uv.x += uShift * (1.0 - scale.x) * 0.5;
-  vec3 image = texture(tMap, uv).rgb;
-  vec3 color = mix(uPlaceholder, image, uReady);
-  float alpha = mask * uAlpha;
-  fragColor = vec4(color * alpha, alpha);
-}
-`;
-
-const lensVertex = `#version 300 es
-in vec2 position;
-void main() {
-  gl_Position = vec4(position, 0.0, 1.0);
-}
-`;
-
-const lensFragment = `#version 300 es
-precision highp float;
-uniform sampler2D tScene;
-uniform vec2 uResolution;
-uniform float uDpr;
-uniform vec2 uCenter;
-uniform vec2 uHalf;
-uniform float uAngle;
-uniform float uExponent;
-uniform float uInner;
-uniform float uOuter;
-uniform float uFlow;
-uniform float uCurl;
-uniform float uDispersion;
-uniform float uStrength;
-uniform float uSceneAlpha;
-out vec4 fragColor;
-
-void main() {
-  vec2 frag = gl_FragCoord.xy / uDpr;
-  vec2 uv = frag / uResolution;
-  vec2 rel = frag - vec2(uCenter.x, uResolution.y - uCenter.y);
-  float ca = cos(uAngle);
-  float sa = sin(uAngle);
-  vec2 local = vec2(ca * rel.x + sa * rel.y, -sa * rel.x + ca * rel.y);
-  vec2 k = max(abs(local) / uHalf, vec2(1e-5));
-  float nd = pow(pow(k.x, uExponent) + pow(k.y, uExponent), 1.0 / uExponent);
-  vec2 grad = pow(k, vec2(uExponent - 1.0)) * sign(local) / uHalf * pow(nd, 1.0 - uExponent);
-  float glen = max(length(grad), 1e-6);
-  float edge = (nd - 1.0) / glen;
-  vec2 outward = grad / glen;
-  vec2 normal = vec2(ca * outward.x - sa * outward.y, sa * outward.x + ca * outward.y);
-  vec2 along = vec2(-normal.y, normal.x);
-
-  float t = clamp((edge + uInner) / (uInner + uOuter), 0.0, 1.0);
-  float ramp = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
-  float slope = 16.0 * t * t * (1.0 - t) * (1.0 - t);
-  float reachX = rel.x / (uResolution.x * 0.5);
-  float side = smoothstep(0.02, 0.3, abs(reachX)) * (uCurl == 0.0 ? sign(reachX) : uCurl);
-  float lift = ramp * side * uFlow * uStrength;
-  vec2 swirl = along * along.y * side * slope * uFlow * uStrength * 0.35;
-  vec2 drift = vec2(0.0, -lift) - swirl;
-  vec2 shifted = uv + drift / uResolution;
-
-  vec2 texels = uResolution * uDpr;
-  vec2 gx = dFdx(shifted);
-  vec2 gy = dFdy(shifted);
-  gx *= min(1.0, 3.0 / max(length(gx * texels), 1e-4));
-  gy *= min(1.0, 3.0 / max(length(gy * texels), 1e-4));
-
-  vec4 color = textureGrad(tScene, shifted, gx, gy);
-  vec2 spread = vec2(0.0, side * slope * uFlow * uStrength) / uResolution * uDispersion;
-  float spreadPx = length(spread * texels);
-  if (color.a > 0.002 && spreadPx > 0.25) {
-    vec3 base = color.rgb / color.a;
-    vec3 sumColor = vec3(0.0);
-    vec3 sumWeight = vec3(0.0);
-    for (int i = 0; i < ${TAPS}; i++) {
-      float s = (float(i) + 0.5) / float(${TAPS});
-      vec4 c = textureGrad(tScene, shifted + spread * (s - 0.5), gx, gy);
-      vec3 w = max(1.0 - abs(vec3(s) - vec3(0.15, 0.5, 0.85)) * 2.6, 0.0) * c.a;
-      sumColor += c.rgb * (w / max(c.a, 0.002));
-      sumWeight += w;
-    }
-    vec3 split = mix(base, sumColor / max(sumWeight, vec3(1e-4)), clamp(sumWeight * 2.0, 0.0, 1.0));
-    color.rgb = mix(color.rgb, clamp(split, 0.0, 1.0) * color.a, smoothstep(0.25, 1.5, spreadPx));
+const DEFAULT_ITEMS: CircularCarouselItem[] = [
+  {
+    src: photo('photo-1506744038136-46273834b3fb'),
+    alt: 'Mist drifting through a mountain valley',
+    title: 'Valley',
+    subtitle: 'Landscape'
+  },
+  {
+    src: photo('photo-1524504388940-b1c1722653e1'),
+    alt: 'A woman with long hair in soft studio light',
+    title: 'Portrait',
+    subtitle: 'Studio'
+  },
+  {
+    src: photo('photo-1486406146926-c627a92ad1ab'),
+    alt: 'Glass towers seen from street level',
+    title: 'Towers',
+    subtitle: 'Architecture'
+  },
+  {
+    src: photo('photo-1502680390469-be75c86b636f'),
+    alt: 'A surfer carving inside a breaking wave',
+    title: 'Swell',
+    subtitle: 'Ocean'
+  },
+  {
+    src: photo('photo-1487958449943-2429e8be8625'),
+    alt: 'An angular white building against the sky',
+    title: 'Facade',
+    subtitle: 'Architecture'
+  },
+  {
+    src: photo('photo-1509631179647-0177331693ae'),
+    alt: 'A model in striped trousers leaning on a wall',
+    title: 'Pose',
+    subtitle: 'Editorial'
+  },
+  {
+    src: photo('photo-1519681393784-d120267933ba'),
+    alt: 'The Milky Way above snowy peaks',
+    title: 'Night',
+    subtitle: 'Sky'
+  },
+  {
+    src: photo('photo-1485968579580-b6d095142e6e'),
+    alt: 'A woman in a long coat on a city street',
+    title: 'Street',
+    subtitle: 'Editorial'
+  },
+  {
+    src: photo('photo-1493246507139-91e8fad9978e'),
+    alt: 'Mountains mirrored in a still lake',
+    title: 'Mirror',
+    subtitle: 'Landscape'
+  },
+  {
+    src: photo('photo-1511818966892-d7d671e672a2'),
+    alt: 'A glass skyscraper under a cloudy sky',
+    title: 'Glass',
+    subtitle: 'Architecture'
   }
+];
 
-  fragColor = color * uSceneAlpha;
-}
-`;
+const PRESETS: Record<CircularCarouselPreset, Layout> = {
+  cylinder: {
+    axis: 'y',
+    tilt: -5,
+    perspective: 2500,
+    curve: 1,
+    spread: 1,
+    inward: false,
+    billboard: false,
+    backfaces: true,
+    window: 0
+  },
+  orbit: {
+    axis: 'y',
+    tilt: -16,
+    perspective: 1500,
+    curve: 0,
+    spread: 1.45,
+    inward: false,
+    billboard: true,
+    backfaces: false,
+    window: 0
+  },
+  wheel: {
+    axis: 'x',
+    tilt: 0,
+    perspective: 1800,
+    curve: 0,
+    spread: 1,
+    inward: false,
+    billboard: false,
+    backfaces: true,
+    window: 1.7
+  },
+  panorama: {
+    axis: 'y',
+    tilt: 0,
+    perspective: 0,
+    curve: 1,
+    spread: 1,
+    inward: true,
+    billboard: false,
+    backfaces: false,
+    window: 0
+  }
+};
+
+const INTRO_LENGTH: Record<CircularCarouselIntro, number> = { assemble: 1500, rise: 1400, spin: 1800, none: 0 };
+const TILES = 8;
+const OVERLAP = 2.5;
+const DRAG_THRESHOLD = 5;
+const SPRING = 118;
+const SETTLE_SPEED = 9;
+const CAPTION_SPACE = 76;
+const SWAP_LENGTH = 700;
+const SWAP_SPREAD = 420;
+const TO_RAD = Math.PI / 180;
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+const wrap = (degrees: number) => ((((degrees + 180) % 360) + 360) % 360) - 180;
+const easeOut = (t: number) => 1 - Math.pow(1 - t, 4);
+const easeOutQuint = (t: number) => 1 - Math.pow(1 - t, 5);
+
+const rotateX = (p: Vec3, degrees: number): Vec3 => {
+  const r = degrees * TO_RAD;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  return [p[0], p[1] * c - p[2] * s, p[1] * s + p[2] * c];
+};
+
+const rotateY = (p: Vec3, degrees: number): Vec3 => {
+  const r = degrees * TO_RAD;
+  const c = Math.cos(r);
+  const s = Math.sin(r);
+  return [p[0] * c + p[2] * s, p[1], -p[0] * s + p[2] * c];
+};
 
 const Digits = ({ value }: { value: number }) => (
   <span className="inline-flex">
@@ -390,1075 +317,826 @@ const Digits = ({ value }: { value: number }) => (
   </span>
 );
 
-const FlexCarousel = ({
+const usePrefersReducedMotion = () => {
+  const [reduced, setReduced] = useState(false);
+  useEffect(() => {
+    const query = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    if (!query) return undefined;
+    const update = () => setReduced(query.matches);
+    update();
+    query.addEventListener?.('change', update);
+    return () => query.removeEventListener?.('change', update);
+  }, []);
+  return reduced;
+};
+
+const CircularCarousel = ({
   items = DEFAULT_ITEMS,
-  preset = 'liquid',
+  preset = 'cylinder',
   intro = 'rise',
-  cardHeight = 0.5,
-  gap = 12,
-  radius = 0,
-  fit = 'natural',
-  lensWidth,
-  lensHeight,
+  cardWidth = 220,
+  aspectRatio = 1,
+  gap = 25,
+  curve,
   tilt,
-  roundness,
-  bend,
-  reach,
-  curl,
-  dispersion,
-  liquid,
-  followCursor,
-  squeeze = 0.2,
+  perspective,
+  autoplay = 'drift',
+  speed = 14,
+  interval = 3,
+  direction = 'left',
+  draggable = true,
+  momentum = 0.6,
+  snap = true,
+  pauseOnHover = true,
   focusOnClick = true,
-  autoplay = false,
-  interval = 4,
-  captions = true,
-  showCounter = true,
-  showSubtitle = true,
-  scrollDriven = false,
-  scrollProgressSource,
-  scrollSpeed = 1,
-  captureWheel = true,
+  parallax = 0.3,
+  stretch = 0.5,
+  depthFade = 0.55,
+  fadeColor = '#000000',
+  innerShade = 0.6,
+  cornerRadius = 12,
+  captions = false,
   onChange,
-  onSelect,
+  onItemClick,
   className = '',
   style
-}: FlexCarouselProps) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const settingsRef = useRef<Settings | null>(null);
-  const itemsRef = useRef<FlexCarouselItem[]>(items);
-  const engineRef = useRef<Engine | null>(null);
-  const callbacksRef = useRef<Callbacks>({ onChange, onSelect });
+}: CircularCarouselProps) => {
+  const incoming = items && items.length ? items : DEFAULT_ITEMS;
+  const [list, setList] = useState<CircularCarouselItem[]>(incoming);
+  const [leaving, setLeaving] = useState<Leaving | null>(null);
+  const count = list.length;
+  const shape: CircularCarouselPreset = PRESETS[preset] ? preset : 'cylinder';
+  const layout = PRESETS[shape];
+  const axis = layout.axis;
+  const tiltValue = tilt ?? layout.tilt;
+  const curveValue = layout.billboard ? 0 : clamp(curve ?? layout.curve, 0, 1);
+  const reduced = usePrefersReducedMotion();
+
+  const cardW = Math.max(40, cardWidth);
+  const cardH = cardW / clamp(aspectRatio, 0.2, 5);
+  const along = axis === 'x' ? cardH : cardW;
+  const step = 360 / count;
+
+  const radius = useMemo(() => {
+    const n = Math.max(count, 3);
+    const pitch = (along + gap) * layout.spread;
+    const chord = pitch / (2 * Math.sin(Math.PI / n));
+    const arc = (n * pitch) / (2 * Math.PI);
+    return Math.max(chord + (arc - chord) * curveValue, along * 0.6);
+  }, [count, along, gap, curveValue, layout.spread]);
+
+  const tiles = useMemo<Tile[]>(() => {
+    const total = curveValue > 0.001 ? TILES : 1;
+    const length = along / total;
+    const bend = curveValue > 0.001 ? radius / curveValue : 0;
+    return Array.from({ length: total }, (_, index) => {
+      const start = index * length - (index > 0 ? OVERLAP / 2 : 0);
+      const end = (index + 1) * length + (index < total - 1 ? OVERLAP / 2 : 0);
+      const center = (start + end) / 2 - along / 2;
+      const alpha = bend ? center / bend : 0;
+      const shift = bend ? bend * Math.sin(alpha) : center;
+      const sink = bend ? bend * (1 - Math.cos(alpha)) : 0;
+      const depth = layout.inward ? sink : -sink;
+      const turn = ((layout.inward ? -alpha : alpha) * 180) / Math.PI;
+      const move =
+        axis === 'x'
+          ? `translate3d(0px, ${shift}px, ${depth}px) rotateX(${-turn}deg)`
+          : `translate3d(${shift}px, 0px, ${depth}px) rotateY(${turn}deg)`;
+      return { index, total, start, end, size: end - start, move };
+    });
+  }, [along, axis, curveValue, layout.inward, radius]);
+
+  const rootRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+  const cameraRef = useRef<HTMLDivElement>(null);
+  const ringRef = useRef<HTMLDivElement>(null);
+  const cardRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const wakeRef = useRef<() => void>(() => {});
+  const measureRef = useRef<() => void>(() => {});
+  const activeRef = useRef(0);
   const [active, setActive] = useState(0);
-  const [revealed, setRevealed] = useState(false);
-  const [focusOpen, setFocusOpen] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const readyRef = useRef(false);
+  readyRef.current = ready;
 
-  const base = BEND_PRESETS[preset] || BEND_PRESETS.liquid;
-  const pick = <K extends keyof PresetValues>(value: PresetValues[K] | undefined, key: K): PresetValues[K] =>
-    value === undefined || value === null ? base[key] : value;
-
-  const list = items && items.length ? items : DEFAULT_ITEMS;
-  const itemsKey = list.map(item => item.src).join('|');
-
-  useEffect(() => {
-    itemsRef.current = list;
-    callbacksRef.current = { onChange, onSelect };
-    settingsRef.current = {
-      intro,
-      cardHeight,
-      gap,
-      radius,
-      fit,
-      lensWidth: pick(lensWidth, 'lensWidth'),
-      lensHeight: pick(lensHeight, 'lensHeight'),
-      tilt: pick(tilt, 'tilt'),
-      roundness: pick(roundness, 'roundness'),
-      bend: pick(bend, 'bend'),
-      reach: pick(reach, 'reach'),
-      curl: pick(curl, 'curl'),
-      dispersion: pick(dispersion, 'dispersion'),
-      liquid: pick(liquid, 'liquid'),
-      followCursor: pick(followCursor, 'followCursor'),
-      squeeze,
-      focusOnClick,
-      autoplay,
-      interval,
-      captureWheel
-    };
-    engineRef.current?.wake();
+  const stateRef = useRef<CarouselState>({
+    angle: 0,
+    velocity: 0,
+    target: null,
+    dir: 0,
+    press: null,
+    drag: false,
+    hover: false,
+    pointer: { inside: false, x: 0, y: 0 },
+    yaw: 0,
+    pitch: 0,
+    intro: null,
+    introDone: false,
+    holdUntil: 0,
+    stepAt: 0,
+    suppressClick: false,
+    wheelTimer: undefined,
+    fit: 1,
+    shift: 0,
+    drop: 0,
+    last: 0
   });
 
-  useEffect(() => {
-    engineRef.current?.setItems(itemsRef.current);
-  }, [itemsKey]);
+  const settings: Settings = {
+    count,
+    step,
+    radius,
+    layout,
+    axis,
+    tilt: tiltValue,
+    perspective: layout.inward ? radius : (perspective ?? layout.perspective),
+    cardW,
+    cardH,
+    intro: reduced ? 'none' : intro in INTRO_LENGTH ? intro : 'rise',
+    autoplay: reduced ? 'off' : autoplay,
+    speed,
+    interval: Math.max(0.5, interval),
+    draggable,
+    momentum: clamp(momentum, 0, 1),
+    snap,
+    pauseOnHover,
+    parallax: reduced ? 0 : clamp(parallax, 0, 1),
+    stretch: reduced ? 0 : clamp(stretch, 0, 1),
+    depthFade: clamp(depthFade, 0, 1),
+    captions,
+    reduced
+  };
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
+
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+
+  const dragSign = layout.inward ? -1 : 1;
+  const directionSign = (direction === 'right' ? 1 : -1) * dragSign;
 
   useEffect(() => {
-    const container = containerRef.current;
-    if (!container) return undefined;
-    const signalReady = () => {
-      container.dataset.carouselReady = 'true';
-      container.dispatchEvent(new Event('carousel-ready', { bubbles: true }));
-    };
-    const progressSource = scrollProgressSource ? document.querySelector<HTMLElement>(scrollProgressSource) : null;
+    stateRef.current.dir = directionSign;
+    wakeRef.current();
+  }, [directionSign]);
 
-    const renderer = new Renderer({
-      dpr: Math.min(window.devicePixelRatio || 1, 2),
-      alpha: true,
-      premultipliedAlpha: true,
-      antialias: false,
-      depth: false
-    });
-    const gl = renderer.gl;
-    if (!renderer.isWebgl2) {
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-      signalReady();
-      return undefined;
+  const incomingRef = useRef(incoming);
+  incomingRef.current = incoming;
+  const listRef = useRef(list);
+  listRef.current = list;
+  const sourcesKey = incoming.map(item => item.src).join('|');
+
+  useEffect(() => {
+    let cancelled = false;
+    const next = incomingRef.current;
+    const smooth = readyRef.current && next.length === listRef.current.length;
+    if (!smooth) {
+      setReady(false);
+      setLeaving(null);
+      setList(next);
     }
-    gl.clearColor(0, 0, 0, 0);
-    const canvas = gl.canvas;
-    canvas.style.display = 'block';
-    canvas.style.width = '100%';
-    canvas.style.height = '100%';
-    canvas.setAttribute('aria-hidden', 'true');
-    container.prepend(canvas);
-
-    const cardProgram = new Program(gl, {
-      vertex: cardVertex,
-      fragment: cardFragment,
-      transparent: true,
-      depthTest: false,
-      depthWrite: false,
-      uniforms: {
-        tMap: { value: new Texture(gl) },
-        uRect: { value: [0, 0, 1, 1] },
-        uResolution: { value: [1, 1] },
-        uSize: { value: [1, 1] },
-        uImage: { value: [1, 1] },
-        uRadius: { value: 16 },
-        uAlpha: { value: 1 },
-        uReady: { value: 0 },
-        uShift: { value: 0 },
-        uDpr: { value: 1 },
-        uPlaceholder: { value: [0.5, 0.5, 0.5] }
-      }
-    });
-    cardProgram.setBlendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    const cardMesh = new Mesh(gl, { geometry: new Plane(gl), program: cardProgram });
-
-    const target = new RenderTarget(gl, {
-      width: 2,
-      height: 2,
-      depth: false,
-      minFilter: gl.LINEAR_MIPMAP_LINEAR,
-      magFilter: gl.LINEAR
-    });
-
-    const lensUniforms = {
-      tScene: { value: target.texture },
-      uResolution: { value: [1, 1] },
-      uDpr: { value: 1 },
-      uCenter: { value: [0, 0] },
-      uHalf: { value: [1, 1] },
-      uAngle: { value: 0 },
-      uExponent: { value: 2 },
-      uInner: { value: 60 },
-      uOuter: { value: 80 },
-      uFlow: { value: 0 },
-      uCurl: { value: 0 },
-      uDispersion: { value: 0 },
-      uStrength: { value: 0 },
-      uSceneAlpha: { value: 0 }
-    };
-    const lensMesh = new Mesh(gl, {
-      geometry: new Triangle(gl),
-      program: new Program(gl, {
-        vertex: lensVertex,
-        fragment: lensFragment,
-        uniforms: lensUniforms,
-        depthTest: false,
-        depthWrite: false
-      })
-    });
-
-    const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-    const anisotropy = renderer.getExtension('EXT_texture_filter_anisotropic') ? 8 : 0;
-
-    let slots: Slot[] = [];
-    let width = 1;
-    let height = 1;
-    let pos = 0;
-    let vel = 0;
-    let goal = 0;
-    let mode = 'spring';
-    let wheelAt = 0;
-    let raf = 0;
-    let last = performance.now();
-    let visible = true;
-    let alive = true;
-    let dirty = true;
-    let activeIndex = -1;
-    let interactedAt = -Infinity;
-    let autoplayAt = performance.now();
-    let hasFocus = false;
-    let deform = 0;
-    let deformVel = 0;
-    let layout: Metrics | null = null;
-    let resnap = false;
-    let hover = '';
-    let lift = 1;
-    let energy = 0;
-    let lastPos = 0;
-    const lens = { x: 0, y: 0, vx: 0, vy: 0, ready: false };
-    const pointer = {
-      x: 0,
-      y: 0,
-      over: false,
-      down: false,
-      id: -1,
-      startX: 0,
-      startY: 0,
-      startPos: 0,
-      dragging: false,
-      touch: false,
-      samples: [] as { x: number; t: number }[]
-    };
-    const introState = { kind: 'none', t: 0, running: false, done: false, readyAt: 0 };
-    const focus = { index: -1, pending: -1, t: 0, v: 0, target: 0 };
-    let instances: Instance[] = [];
-
-    const loadSlot = (item: FlexCarouselItem, index: number): Slot => {
-      const texture = new Texture(gl, {
-        generateMipmaps: true,
-        minFilter: gl.LINEAR_MIPMAP_LINEAR,
-        magFilter: gl.LINEAR,
-        anisotropy
+    const sources = next.slice(0, 16).map(item => item.src);
+    const load = (src: string) =>
+      new Promise<void>(resolve => {
+        const image = new Image();
+        image.decoding = 'async';
+        image.onload = () => {
+          if (image.decode)
+            image.decode().then(
+              () => resolve(),
+              () => resolve()
+            );
+          else resolve();
+        };
+        image.onerror = () => resolve();
+        image.src = src;
       });
-      const slot: Slot = {
-        item,
-        index,
-        texture,
-        aspect: 0.8,
-        loaded: false,
-        failed: false,
-        ready: 0,
-        color: [0.5, 0.5, 0.5],
-        image: [1, 1],
-        dispose: () => {}
-      };
-      const image = new Image();
-      image.crossOrigin = 'anonymous';
-      image.decoding = 'async';
-      image.onload = () => {
-        if (!alive || !slots.includes(slot)) return;
-        texture.image = image;
-        texture.update();
-        slot.image = [image.naturalWidth || 1, image.naturalHeight || 1];
-        slot.aspect = slot.image[0] / slot.image[1];
-        try {
-          const probe = document.createElement('canvas');
-          probe.width = 8;
-          probe.height = 8;
-          const ctx = probe.getContext('2d', { willReadFrequently: true });
-          if (ctx) {
-            ctx.drawImage(image, 0, 0, 8, 8);
-            const data = ctx.getImageData(0, 0, 8, 8).data;
-            const avg = [0, 0, 0];
-            for (let i = 0; i < data.length; i += 4) {
-              avg[0] += data[i];
-              avg[1] += data[i + 1];
-              avg[2] += data[i + 2];
-            }
-            slot.color = avg.map(v => v / 64 / 255);
-          }
-        } catch {
-          slot.color = [0.5, 0.5, 0.5];
+    const timeout = new Promise<void>(resolve => setTimeout(resolve, 2400));
+    Promise.race([Promise.all(sources.map(load)), timeout]).then(() => {
+      if (cancelled) return;
+      const state = stateRef.current;
+      if (smooth) {
+        const previous = listRef.current;
+        const s = settingsRef.current;
+        if (!s.reduced && previous !== next) {
+          setLeaving(current => ({
+            id: (current?.id || 0) + 1,
+            items: previous,
+            delays: previous.map((_, index) => (Math.abs(wrap(index * s.step + state.angle)) / 180) * SWAP_SPREAD)
+          }));
         }
-        slot.loaded = true;
-        if (slots.every(item => item.loaded || item.failed)) signalReady();
-        dirty = true;
-        start();
-      };
-      image.onerror = () => {
-        if (!alive) return;
-        slot.failed = true;
-        if (slots.every(item => item.loaded || item.failed)) signalReady();
-        dirty = true;
-        start();
-      };
-      image.src = item.src;
-      slot.dispose = () => {
-        image.onload = null;
-        image.onerror = null;
-        gl.deleteTexture(texture.texture);
-      };
-      return slot;
-    };
-
-    const setItems = (next: FlexCarouselItem[]) => {
-      slots.forEach(slot => slot.dispose());
-      slots = next.map(loadSlot);
-      activeIndex = -1;
-      layout = null;
-      resnap = true;
-      focus.target = 0;
-      focus.t = 0;
-      focus.v = 0;
-      focus.pending = -1;
-      setFocusOpen(false);
-      introState.readyAt = performance.now();
-      dirty = true;
-      start();
-    };
-
-    const metrics = (s: Settings): Metrics => {
-      const cardH = Math.max(24, s.cardHeight * height);
-      const fixed = FIT_ASPECT[s.fit];
-      const widths = slots.map(slot => (fixed || slot.aspect) * cardH);
-      const centers: number[] = [];
-      let cursor = 0;
-      for (let i = 0; i < widths.length; i++) {
-        centers.push(cursor + widths[i] / 2);
-        cursor += widths[i] + s.gap;
+        setList(next);
+        wakeRef.current();
+        return;
       }
-      return { cardH, widths, centers, gap: s.gap, loop: Math.max(cursor, 1) };
+      state.introDone = false;
+      state.intro = null;
+      setReady(true);
+      wakeRef.current();
+    });
+    return () => {
+      cancelled = true;
     };
+  }, [sourcesKey]);
 
-    const nearest = (m: Metrics, at: number) => {
-      let best = 0;
-      let bestDist = Infinity;
-      for (let i = 0; i < m.centers.length; i++) {
-        const dist = Math.abs(wrap(m.centers[i] - at, m.loop));
-        if (dist < bestDist) {
-          bestDist = dist;
-          best = i;
-        }
-      }
-      return best;
-    };
+  useEffect(() => {
+    if (!leaving) return undefined;
+    const timer = setTimeout(() => setLeaving(null), SWAP_LENGTH + SWAP_SPREAD + 80);
+    return () => clearTimeout(timer);
+  }, [leaving]);
 
-    const snapPoint = (m: Metrics, at: number) => {
-      const i = nearest(m, at);
-      return at + wrap(m.centers[i] - at, m.loop);
-    };
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const stage = stageRef.current;
+    const camera = cameraRef.current;
+    const ring = ringRef.current;
+    if (!root || !stage || !camera || !ring) return undefined;
+    const state = stateRef.current;
+    let raf = 0;
+    let visible = true;
 
-    const remap = (from: Metrics, to: Metrics, at: number) => {
-      const i = nearest(from, at);
-      const offset = wrap(at - from.centers[i], from.loop);
-      const cycles = Math.round((at - offset - from.centers[i]) / from.loop);
-      return cycles * to.loop + to.centers[i] + offset * (to.widths[i] / from.widths[i]);
-    };
+    const nearest = (angle: number) => Math.round(angle / settingsRef.current.step) * settingsRef.current.step;
 
-    const step = (m: Metrics, delta: number) => {
-      let at = snapPoint(m, goal);
-      let index = nearest(m, at);
-      const n = m.centers.length;
-      for (let k = 0; k < Math.abs(delta); k++) {
-        const next = (index + (delta > 0 ? 1 : n - 1)) % n;
-        const distance =
-          delta > 0
-            ? m.widths[index] / 2 + m.gap + m.widths[next] / 2
-            : -(m.widths[next] / 2 + m.gap + m.widths[index] / 2);
-        at += distance;
-        index = next;
-      }
-      goal = at;
-      mode = 'spring';
-      dirty = true;
-      start();
-    };
-
-    const goTo = (m: Metrics, index: number) => {
-      const i = ((index % m.centers.length) + m.centers.length) % m.centers.length;
-      goal = goal + wrap(m.centers[i] - goal, m.loop);
-      mode = 'spring';
-      dirty = true;
-      start();
-    };
-
-    const openFocus = (index: number) => {
-      focus.index = index;
-      focus.pending = -1;
-      focus.target = 1;
-      setFocusOpen(true);
-      dirty = true;
-      start();
-    };
-
-    const closeFocus = () => {
-      focus.pending = -1;
-      if (focus.target === 0) return false;
-      focus.target = 0;
-      setFocusOpen(false);
-      dirty = true;
-      start();
-      return true;
-    };
-
-    const skipIntro = () => {
-      if (introState.running) introState.t = 1;
-    };
-
-    const introEffects = () => {
-      const t = introState.running ? introState.t : introState.done ? 1 : 0;
-      const e: IntroEffects = { sceneAlpha: 1, strength: 1, card: null };
-      if (!introState.done && !introState.running) {
-        e.sceneAlpha = 0;
-        e.strength = 0;
-        return e;
-      }
-      if (t >= 1) return e;
-      const kind = introState.kind;
-      if (kind === 'rise') {
-        e.strength = easeInOut((t - 0.3) / 0.65);
-        e.card = rel => {
-          const delay = Math.min(Math.abs(rel) / (width * 0.6), 1) * 0.34;
-          const local = clamp01((t - delay) / 0.6);
-          return {
-            alpha: clamp01(local * 4),
-            x: 0,
-            y: (1 - easeOutQuint(local)) * height * 0.62,
-            scale: 0.5 + 0.5 * easeInOut((local - 0.18) / 0.82)
-          };
-        };
-      } else if (kind === 'bloom') {
-        e.strength = easeInOut((t - 0.2) / 0.8);
-        e.card = rel => {
-          const delay = Math.min(Math.abs(rel) / (width * 0.6), 1) * 0.25;
-          const local = easeOut((t - delay) / 0.55);
-          return { alpha: local, x: 0, y: 0, scale: 0.92 + 0.08 * local };
-        };
-      } else if (kind === 'spin') {
-        e.sceneAlpha = easeOut(t / 0.25);
-        e.strength = easeOut((t - 0.55) / 0.45);
-      } else if (kind === 'deal') {
-        e.strength = easeOut((t - 0.45) / 0.5);
-        e.card = rel => {
-          const spread = Math.min(Math.abs(rel) / (width * 0.6), 1) * 0.3;
-          const local = easeOut((t - 0.12 - spread) / 0.5);
-          return { alpha: easeOut((t - spread) / 0.12), x: -rel * (1 - local), y: 0, scale: 1 };
-        };
+    const measure = () => {
+      const s = settingsRef.current;
+      const rect = root.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const room = s.captions ? CAPTION_SPACE : 0;
+      const width = rect.width * 0.94;
+      const height = (rect.height - room) * 0.92;
+      const P = s.perspective;
+      let minX = Infinity;
+      let maxX = -Infinity;
+      let minY = Infinity;
+      let maxY = -Infinity;
+      if (s.layout.inward) {
+        minX = -width / 2;
+        maxX = width / 2;
+        minY = -s.cardH / 2;
+        maxY = s.cardH / 2;
       } else {
-        e.sceneAlpha = easeOut(t);
-        e.strength = easeOut(t);
+        const corners: [number, number][] = [
+          [-s.cardW / 2, -s.cardH / 2],
+          [s.cardW / 2, -s.cardH / 2],
+          [-s.cardW / 2, s.cardH / 2],
+          [s.cardW / 2, s.cardH / 2]
+        ];
+        const limit = s.layout.window ? s.layout.window * s.step : 180;
+        for (let a = -limit; a <= limit; a += limit / 24) {
+          for (const [cx, cy] of corners) {
+            let p: Vec3;
+            if (s.axis === 'x') {
+              p = rotateY(rotateX([cx, cy, s.radius], -a), s.tilt);
+            } else if (s.layout.billboard) {
+              const c = rotateY([0, 0, s.radius], a);
+              p = rotateX([c[0] + cx, cy, c[2]], s.tilt);
+            } else {
+              p = rotateX(rotateY([cx, cy, s.radius], a), s.tilt);
+            }
+            p = [p[0], p[1], p[2] - s.radius];
+            if (p[2] >= P * 0.95) continue;
+            const k = P / (P - p[2]);
+            minX = Math.min(minX, p[0] * k);
+            maxX = Math.max(maxX, p[0] * k);
+            minY = Math.min(minY, p[1] * k);
+            maxY = Math.max(maxY, p[1] * k);
+          }
+        }
       }
-      return e;
+      const spanX = Math.max(maxX - minX, 1);
+      const spanY = Math.max(maxY - minY, 1);
+      const fit = Math.min(1, width / spanX, height / spanY);
+      state.fit = fit;
+      state.shift = -((minY + maxY) / 2) * fit - room / 2;
+      state.drop = s.axis === 'x' ? (rect.width / fit) * 0.55 + s.cardW : (rect.height / fit) * 0.55 + s.cardH;
+      stage.style.perspective = `${P}px`;
+      stage.style.transform = `translate3d(0, ${state.shift}px, 0) scale(${fit})`;
     };
+    measureRef.current = measure;
 
-    const beginIntro = (s: Settings, m: Metrics) => {
-      const kind = reducedMotion && s.intro !== 'none' ? 'fade' : s.intro;
-      introState.kind = INTRO_DURATION[kind] ? kind : 'none';
-      introState.running = introState.kind !== 'none';
-      introState.done = !introState.running;
-      introState.t = 0;
-      if (introState.done) setRevealed(true);
-      if (introState.kind === 'spin') {
-        const distance = m.loop * 1.6 + width;
-        pos = goal + distance;
-        vel = -distance * 3;
-        mode = 'spring';
+    const introCard = (elapsed: number, landing: number): IntroPose => {
+      if (!state.intro) return { radius: 1, lift: 0 };
+      const type = state.intro.type;
+      const reach = Math.abs(wrap(landing + state.angle));
+      if (type === 'assemble') {
+        const delay = (reach / 180) * 420;
+        const p = easeOut(clamp((elapsed - delay) / 1080, 0, 1));
+        return { radius: 1 + 0.6 * (1 - p), lift: 0 };
       }
+      if (type === 'rise') {
+        const delay = (reach / 180) * 480;
+        const p = easeOutQuint(clamp((elapsed - delay) / 900, 0, 1));
+        return { radius: 1, lift: (1 - p) * state.drop };
+      }
+      if (type === 'spin') {
+        const p = easeOut(clamp(elapsed / INTRO_LENGTH.spin, 0, 1));
+        return { radius: 1 + 0.28 * (1 - p), lift: 0 };
+      }
+      return { radius: 1, lift: 0 };
     };
 
-    let resizePending = false;
-    const applyResize = () => {
-      width = Math.max(1, container.clientWidth);
-      height = Math.max(1, container.clientHeight);
-      renderer.dpr = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(PIXEL_BUDGET / (width * height)));
-      renderer.setSize(width, height);
-      target.setSize(Math.max(2, Math.round(width * renderer.dpr)), Math.max(2, Math.round(height * renderer.dpr)));
-      lensUniforms.tScene.value = target.texture;
-      dirty = true;
+    const advance = (s: Settings, dt: number, now: number) => {
+      if (!state.introDone && readyRef.current) {
+        if (!state.intro) {
+          if (s.intro === 'none') state.introDone = true;
+          else state.intro = { type: s.intro, start: now };
+        }
+        if (state.intro && now - state.intro.start >= INTRO_LENGTH[state.intro.type]) {
+          state.intro = null;
+          state.introDone = true;
+        }
+      }
+
+      const paused = (s.pauseOnHover && state.hover) || state.drag || now < state.holdUntil;
+      const cruise = s.autoplay === 'drift' && !paused && !state.intro ? s.speed * state.dir : 0;
+      let busy = Boolean(state.intro) || state.drag;
+
+      if (state.drag || state.intro) {
+        state.velocity = state.drag ? state.velocity : 0;
+      } else if (state.target !== null) {
+        let remaining = dt;
+        const damping = 2 * Math.sqrt(SPRING);
+        while (remaining > 0) {
+          const h = Math.min(remaining, 1 / 240);
+          const accel = SPRING * (state.target - state.angle) - damping * state.velocity;
+          state.velocity += accel * h;
+          state.angle += state.velocity * h;
+          remaining -= h;
+        }
+        if (Math.abs(state.target - state.angle) < 0.004 && Math.abs(state.velocity) < 0.03) {
+          state.angle = state.target;
+          state.velocity = 0;
+          state.target = null;
+        }
+        busy = true;
+      } else {
+        const tau = 0.18 + s.momentum * 1.5;
+        state.velocity += (cruise - state.velocity) * (1 - Math.exp(-dt / tau));
+        state.angle += state.velocity * dt;
+        if (cruise === 0 && s.snap && Math.abs(state.velocity) < SETTLE_SPEED) {
+          state.target = nearest(state.angle);
+        }
+        busy = busy || cruise !== 0 || Math.abs(state.velocity) > 0.01 || state.target !== null;
+      }
+
+      if (s.autoplay === 'step' && !paused && !state.intro && state.introDone) {
+        if (!state.stepAt) state.stepAt = now + s.interval * 1000;
+        if (now >= state.stepAt) {
+          state.target = (state.target ?? nearest(state.angle)) + s.step * state.dir;
+          state.stepAt = now + s.interval * 1000;
+        }
+        busy = true;
+      } else {
+        state.stepAt = 0;
+      }
+
+      if (now < state.holdUntil) busy = true;
+
+      const ease = 1 - Math.exp(-dt / 0.35);
+      const aimYaw = state.pointer.inside ? state.pointer.x * s.parallax * 9 : 0;
+      const aimPitch = state.pointer.inside ? -state.pointer.y * s.parallax * 6 : 0;
+      state.yaw += (aimYaw - state.yaw) * ease;
+      state.pitch += (aimPitch - state.pitch) * ease;
+      if (Math.abs(aimYaw - state.yaw) > 0.01 || Math.abs(aimPitch - state.pitch) > 0.01) busy = true;
+
+      return busy;
     };
 
-    const resize = () => {
-      resizePending = true;
-      start();
+    const render = (s: Settings, now: number) => {
+      const elapsed = state.intro ? now - state.intro.start : 0;
+      const swell = 1 + s.stretch * 0.12 * Math.min(1, Math.abs(state.velocity) / 420);
+      let spinOffset = 0;
+      if (state.intro?.type === 'spin') {
+        const p = easeOut(clamp(elapsed / INTRO_LENGTH.spin, 0, 1));
+        spinOffset = -300 * state.dir * (1 - p);
+      } else if (state.intro?.type === 'assemble') {
+        const p = easeOut(clamp(elapsed / INTRO_LENGTH.assemble, 0, 1));
+        spinOffset = -32 * state.dir * (1 - p);
+      }
+      const angle = state.angle + spinOffset;
+      const R = s.radius * swell;
+
+      if (s.axis === 'x') {
+        camera.style.transform = `translate3d(0, 0, ${-R}px) rotateY(${s.tilt + state.yaw}deg) rotateX(${state.pitch}deg)`;
+        ring.style.transform = `rotateX(${-angle}deg)`;
+      } else if (s.layout.inward) {
+        camera.style.transform = `translate3d(0, 0, ${s.perspective - 1}px) rotateX(${s.tilt + state.pitch}deg) rotateY(${state.yaw}deg)`;
+        ring.style.transform = `rotateY(${angle}deg)`;
+      } else {
+        camera.style.transform = `translate3d(0, 0, ${-R}px) rotateX(${s.tilt + state.pitch}deg) rotateY(${state.yaw}deg)`;
+        ring.style.transform = `rotateY(${angle}deg)`;
+      }
+
+      for (let index = 0; index < s.count; index++) {
+        const card = cardRefs.current[index];
+        if (!card) continue;
+        const base = index * s.step;
+        const mod = introCard(elapsed, base);
+        const r = R * mod.radius;
+        let transform: string;
+        if (s.axis === 'x') {
+          transform = `rotateX(${-base}deg) translateZ(${r}px)`;
+        } else if (s.layout.inward) {
+          transform = `rotateY(${base}deg) translateZ(${-r}px)`;
+        } else {
+          transform = `rotateY(${base}deg) translateZ(${r}px)`;
+          if (s.layout.billboard) transform += ` rotateY(${-(base + angle)}deg)`;
+        }
+        if (mod.lift) transform += s.axis === 'x' ? ` translateX(${mod.lift}px)` : ` translateY(${mod.lift}px)`;
+        card.style.transform = transform;
+
+        const world = wrap(base + angle);
+        const facing = Math.cos(world * TO_RAD);
+        if (s.layout.inward) card.style.visibility = Math.abs(world) > 86 ? 'hidden' : '';
+        const fade = s.depthFade * Math.pow((1 - facing) / 2, 1.25);
+        card.style.setProperty('--cc-depth', fade.toFixed(3));
+      }
+
+      const index = ((Math.round(-state.angle / s.step) % s.count) + s.count) % s.count || 0;
+      if (index !== activeRef.current) {
+        activeRef.current = index;
+        setActive(index);
+        onChangeRef.current?.(index);
+      }
     };
 
     const frame = (now: number) => {
       raf = 0;
-      if (resizePending) {
-        resizePending = false;
-        applyResize();
-      }
-      if (!alive) return;
       const s = settingsRef.current;
-      const dt = Math.min(0.05, Math.max(0.001, (now - last) / 1000));
-      last = now;
-      if (!s || !slots.length) {
-        if (visible) raf = requestAnimationFrame(frame);
-        return;
-      }
-
-      const m = metrics(s);
-      const n = slots.length;
-      let animating = false;
-
-      if (resnap) {
-        goal = snapPoint(m, goal);
-        pos = goal;
-        vel = 0;
-        resnap = false;
-      } else if (layout && layout.loop !== m.loop) {
-        pos = remap(layout, m, pos);
-        goal = remap(layout, m, goal);
-        pointer.startPos = pos + (pointer.x - pointer.startX);
-        animating = true;
-      }
-      layout = m;
-
-      if (!introState.running && !introState.done) {
-        const allSettled = slots.every(slot => slot.loaded || slot.failed);
-        if (allSettled || now - introState.readyAt > 3500) {
-          goal = snapPoint(m, goal);
-          pos = goal;
-          beginIntro(s, m);
-        }
-      }
-      if (introState.running) {
-        introState.t = Math.min(1, introState.t + dt / (INTRO_DURATION[introState.kind] || 1));
-        if (introState.t >= 1) {
-          introState.running = false;
-          introState.done = true;
-          setRevealed(true);
-        }
-        animating = true;
-      }
-
-      if (scrollDriven && introState.done) {
-        const rect = container.getBoundingClientRect();
-        const sourceProgress = progressSource?.dataset.carouselProgress;
-        const start = Number(progressSource?.dataset.carouselStart);
-        const end = Number(progressSource?.dataset.carouselEnd);
-        const progress = Number.isFinite(start) && Number.isFinite(end) && end > start
-          ? (window.scrollY - start) / (end - start)
-          : sourceProgress === undefined
-          ? clamp01((window.innerHeight - rect.top) / (window.innerHeight + rect.height))
-          : clamp01(Number(sourceProgress));
-        goal = m.centers[0] + progress * scrollSpeed * (m.centers[n - 1] - m.centers[0]);
-      }
-
-      if (mode === 'wheel' && now - wheelAt > 150) {
-        goal = snapPoint(m, goal);
-        mode = 'spring';
-      }
-      if (!pointer.dragging) {
-        const spinning = introState.running && introState.kind === 'spin';
-        const stiffness = spinning ? 9 : mode === 'wheel' ? 80 : 55;
-        const damping = 2 * Math.sqrt(stiffness);
-        const steps = Math.ceil(dt / (1 / 240));
-        const h = dt / steps;
-        for (let i = 0; i < steps; i++) {
-          const acc = stiffness * (goal - pos) - damping * vel;
-          vel += acc * h;
-          pos += vel * h;
-        }
-        if (Math.abs(goal - pos) < 0.05 && Math.abs(vel) < 0.5) {
-          pos = goal;
-          vel = 0;
-        } else {
-          animating = true;
-        }
-      } else {
-        animating = true;
-      }
-
-      if (Math.abs(pos) > m.loop * 8) {
-        const shift = Math.round(pos / m.loop) * m.loop;
-        pos -= shift;
-        goal -= shift;
-        pointer.startPos -= shift;
-      }
-
-      const current = nearest(m, pos);
-      if (current !== activeIndex) {
-        activeIndex = current;
-        setActive(current);
-        callbacksRef.current.onChange?.(current, itemsRef.current[current]);
-      }
-
-      if (focus.pending >= 0 && mode === 'spring' && Math.abs(goal - pos) < 1.5 && Math.abs(vel) < 30) {
-        if (current === focus.pending) openFocus(current);
-        else focus.pending = -1;
-      }
-
-      if (
-        s.autoplay &&
-        !reducedMotion &&
-        introState.done &&
-        focus.target === 0 &&
-        focus.t < 0.01 &&
-        !pointer.over &&
-        !pointer.down &&
-        !hasFocus &&
-        mode === 'spring' &&
-        Math.abs(goal - pos) < 1 &&
-        now - interactedAt > 3000 &&
-        now - autoplayAt > s.interval * 1000
-      ) {
-        autoplayAt = now;
-        step(m, 1);
-      }
-      if (s.autoplay && !reducedMotion) animating = true;
-
-      const travel = Math.abs(pos - lastPos) / dt;
-      lastPos = pos;
-      const energyTarget = reducedMotion ? 0 : Math.min(travel / 2600, 1);
-      energy += (energyTarget - energy) * (1 - Math.exp(-dt / (energyTarget > energy ? 0.07 : 0.35)));
-      if (energy > 0.001) animating = true;
-      const liquidAmount = reducedMotion ? 0 : s.liquid;
-      const push = Math.max(-1, Math.min(1, vel / 2200));
-      const deformStiffness = 120;
-      const deformDamping = 2 * Math.sqrt(deformStiffness) * 0.32;
-      deformVel += (deformStiffness * (push - deform) - deformDamping * deformVel) * dt;
-      deform += deformVel * dt;
-      if (Math.abs(deform) > 0.0005 || Math.abs(deformVel) > 0.005) animating = true;
-
-      const focusStiffness = 64;
-      focus.v += (focusStiffness * (focus.target - focus.t) - 2 * Math.sqrt(focusStiffness) * focus.v) * dt;
-      focus.t += focus.v * dt;
-      if (Math.abs(focus.target - focus.t) < 0.0005 && Math.abs(focus.v) < 0.001) {
-        focus.t = focus.target;
-        focus.v = 0;
-      } else {
-        animating = true;
-      }
-      const focusAmount = clamp01(focus.t);
-      const focusEase = easeInOut(focusAmount);
-      const focusW = focus.index >= 0 && focus.index < n ? m.widths[focus.index] : m.cardH;
-      const focusScale = Math.max(1, Math.min(1.3, (height * 0.84) / m.cardH, (width * 0.92) / focusW));
-      const nextLift = 1 + (focusScale - 1) * focusEase;
-      if (Math.abs(nextLift - lift) > 0.0005) {
-        lift = nextLift;
-        container.style.setProperty('--flex-carousel-lift', lift.toFixed(4));
-      }
-
-      const effects = introEffects();
-
-      const homeX = width / 2;
-      const homeY = height / 2;
-      const follow = s.followCursor && pointer.over && !pointer.dragging && !pointer.touch && focus.target === 0;
-      const aimX = follow ? pointer.x : homeX;
-      const aimY = follow ? pointer.y : homeY;
-      if (!lens.ready) {
-        lens.x = homeX;
-        lens.y = homeY;
-        lens.ready = true;
-      }
-      const lensK = 110;
-      const lensC = 2 * Math.sqrt(lensK) * 0.8;
-      lens.vx += (lensK * (aimX - lens.x) - lensC * lens.vx) * dt;
-      lens.vy += (lensK * (aimY - lens.y) - lensC * lens.vy) * dt;
-      lens.x += lens.vx * dt;
-      lens.y += lens.vy * dt;
-      if (Math.abs(aimX - lens.x) + Math.abs(aimY - lens.y) > 0.2 || Math.abs(lens.vx) + Math.abs(lens.vy) > 0.5)
-        animating = true;
-
-      const cardH = m.cardH;
-      let halfW = (s.lensWidth * width) / 2;
-      let halfH = (s.lensHeight * width) / 2;
-      const squash = Math.abs(deform) * liquidAmount;
-      halfW *= 1 + squash * 0.16;
-      halfH *= 1 - squash * 0.08;
-      const lensX = lens.x - deform * 14 * liquidAmount;
-
-      for (let i = 0; i < n; i++) {
-        const slot = slots[i];
-        if (slot.loaded && slot.ready < 1) {
-          slot.ready = Math.min(1, slot.ready + dt / 0.45);
-          animating = true;
-        }
-      }
-
-      const waiting = !introState.done;
-      if (dirty || animating || pointer.dragging) {
-        dirty = false;
-        instances = [];
-        const dpr = renderer.dpr;
-        cardProgram.uniforms.uResolution.value = [width, height];
-        cardProgram.uniforms.uDpr.value = dpr;
-        cardProgram.uniforms.uRadius.value = s.radius;
-        const shrink = 1 - clamp01(s.squeeze) * energy;
-        const draws: Draw[] = [];
-        for (let i = 0; i < n; i++) {
-          const w = m.widths[i];
-          const baseRel = wrap(m.centers[i] - pos, m.loop);
-          for (let k = -3; k <= 3; k++) {
-            const rel = baseRel + k * m.loop;
-            if (Math.abs(rel) - w / 2 > width + 40) continue;
-            const fx = effects.card ? effects.card(rel) : null;
-            let x = homeX + rel + (fx ? fx.x : 0);
-            let scale = shrink * (fx ? fx.scale : 1);
-            let alpha = fx ? fx.alpha : 1;
-            if (focusAmount > 0) {
-              if (i === focus.index && Math.abs(rel) < w) {
-                scale *= 1 + (focusScale - 1) * focusEase;
-              } else {
-                const order = Math.min(Math.abs(rel) / width, 1) * 0.25;
-                const part = easeInOut(focusAmount * 1.25 - order);
-                x += Math.sign(rel) * part * width * 0.7;
-                alpha *= 1 - part;
-              }
-            }
-            const cw = w * scale;
-            if (alpha <= 0.001 || x + cw / 2 < -40 || x - cw / 2 > width + 40) continue;
-            draws.push({ i, rel, x, y: homeY + (fx ? fx.y : 0), cw, ch: cardH * scale, alpha });
-          }
-        }
-        draws.sort((a, b) => Math.abs(b.rel) - Math.abs(a.rel));
-        let first = true;
-        for (const draw of draws) {
-          const slot = slots[draw.i];
-          cardProgram.uniforms.tMap.value = slot.texture;
-          cardProgram.uniforms.uRect.value = [draw.x, draw.y, draw.cw + 2, draw.ch + 2];
-          cardProgram.uniforms.uSize.value = [draw.cw, draw.ch];
-          cardProgram.uniforms.uImage.value = slot.image;
-          cardProgram.uniforms.uAlpha.value = draw.alpha;
-          cardProgram.uniforms.uReady.value = slot.ready;
-          cardProgram.uniforms.uShift.value = reducedMotion ? 0 : Math.max(-1, Math.min(1, draw.rel / (width * 0.75)));
-          cardProgram.uniforms.uPlaceholder.value = slot.color;
-          renderer.render({ scene: cardMesh, target, clear: first });
-          first = false;
-          instances.push({
-            index: draw.i,
-            x0: draw.x - draw.cw / 2,
-            x1: draw.x + draw.cw / 2,
-            y0: draw.y - draw.ch / 2,
-            y1: draw.y + draw.ch / 2
-          });
-        }
-        if (first) {
-          renderer.bindFramebuffer(target);
-          gl.viewport(0, 0, target.width, target.height);
-          gl.clear(gl.COLOR_BUFFER_BIT);
-        }
-        renderer.bindFramebuffer();
-        target.texture.bind();
-        gl.generateMipmap(gl.TEXTURE_2D);
-
-        lensUniforms.uResolution.value = [width, height];
-        lensUniforms.uDpr.value = dpr;
-        lensUniforms.uCenter.value = [lensX, lens.y];
-        lensUniforms.uHalf.value = [Math.max(halfW, 1), Math.max(halfH, 1)];
-        lensUniforms.uAngle.value = (s.tilt * Math.PI) / 180;
-        lensUniforms.uExponent.value = 2 + Math.pow(1 - clamp01(s.roundness), 1.5) * 10;
-        const spanW = Math.max(halfW, 1);
-        const spanH = Math.max(halfH, 1);
-        const inner = Math.max(4, s.reach * (spanW + spanH) * 0.5);
-        lensUniforms.uInner.value = inner;
-        lensUniforms.uOuter.value = inner * 1.6;
-        lensUniforms.uFlow.value = s.bend * (spanW + spanH) * 0.45;
-        lensUniforms.uCurl.value = s.curl === 'rise' ? 1 : s.curl === 'fall' ? -1 : 0;
-        lensUniforms.uDispersion.value = s.dispersion * 0.12 * (1 + Math.abs(deform) * liquidAmount * 1.2);
-        lensUniforms.uStrength.value = effects.strength * (1 - focusEase);
-        lensUniforms.uSceneAlpha.value = effects.sceneAlpha;
-        renderer.render({ scene: lensMesh });
-      }
-
-      let nextHover = '';
-      if (pointer.over && !pointer.dragging && introState.done && s.focusOnClick) {
-        const hit = instances.find(
-          inst => pointer.x >= inst.x0 && pointer.x <= inst.x1 && pointer.y >= inst.y0 && pointer.y <= inst.y1
-        );
-        if (focus.target > 0) nextHover = 'close';
-        else if (hit) nextHover = 'open';
-      }
-      if (nextHover !== hover) {
-        hover = nextHover;
-        if (hover) container.setAttribute('data-hover', hover);
-        else container.removeAttribute('data-hover');
-      }
-
-      if (visible && (animating || waiting || dirty || pointer.down)) raf = requestAnimationFrame(frame);
+      const dt = state.last ? Math.min((now - state.last) / 1000, 0.05) : 1 / 60;
+      state.last = now;
+      const busy = advance(s, dt, now);
+      render(s, now);
+      if (busy && visible && !document.hidden) raf = requestAnimationFrame(frame);
+      else state.last = 0;
     };
 
-    const start = () => {
-      if (raf || !visible || !alive) return;
-      last = performance.now();
-      raf = requestAnimationFrame(frame);
+    const wake = () => {
+      if (!raf && visible && !document.hidden) raf = requestAnimationFrame(frame);
     };
+    wakeRef.current = wake;
 
-    const localPoint = (e: PointerEvent) => {
-      const rect = container.getBoundingClientRect();
-      return [e.clientX - rect.left, e.clientY - rect.top];
-    };
-
-    const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== undefined && e.button > 0) return;
-      skipIntro();
-      const [x, y] = localPoint(e);
-      pointer.down = true;
-      pointer.id = e.pointerId;
-      pointer.touch = e.pointerType === 'touch';
-      pointer.startX = x;
-      pointer.startY = y;
-      pointer.x = x;
-      pointer.y = y;
-      pointer.startPos = pos;
-      pointer.dragging = false;
-      pointer.samples = [{ x, t: performance.now() }];
-      interactedAt = performance.now();
-      if (Math.abs(vel) > 40) {
-        goal = pos;
-        vel = 0;
-      }
-      dirty = true;
-      start();
-    };
-
-    const onPointerMove = (e: PointerEvent) => {
-      const [x, y] = localPoint(e);
-      pointer.x = x;
-      pointer.y = y;
-      pointer.over = true;
-      if (pointer.down && e.pointerId === pointer.id) {
-        const dx = x - pointer.startX;
-        const dy = y - pointer.startY;
-        const slop = pointer.touch ? 10 : 5;
-        if (!pointer.dragging) {
-          if (pointer.touch && Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx)) {
-            pointer.down = false;
-            return;
-          }
-          if (Math.abs(dx) > slop) {
-            pointer.dragging = true;
-            pointer.startX = x;
-            pointer.startPos = pos;
-            closeFocus();
-            try {
-              container.setPointerCapture(e.pointerId);
-            } catch {
-              pointer.dragging = true;
-            }
-            container.setAttribute('data-dragging', '');
-          }
-        }
-        if (pointer.dragging) {
-          pos = pointer.startPos - (x - pointer.startX);
-          goal = pos;
-          vel = 0;
-          const now = performance.now();
-          pointer.samples.push({ x, t: now });
-          while (pointer.samples.length > 2 && now - pointer.samples[0].t > 100) pointer.samples.shift();
-        }
-      }
-      dirty = true;
-      start();
-    };
-
-    const onPointerUp = (e: PointerEvent) => {
-      if (!pointer.down || e.pointerId !== pointer.id) return;
-      pointer.down = false;
-      container.removeAttribute('data-dragging');
-      const s = settingsRef.current;
-      if (!s) return;
-      const m = metrics(s);
-      interactedAt = performance.now();
-      if (pointer.dragging) {
-        pointer.dragging = false;
-        const now = performance.now();
-        const first = pointer.samples[0];
-        const lastSample = pointer.samples[pointer.samples.length - 1];
-        let velocity = 0;
-        if (first && lastSample && lastSample.t > first.t && now - lastSample.t < 70) {
-          velocity = -((lastSample.x - first.x) / (lastSample.t - first.t)) * 1000;
-        }
-        vel = velocity;
-        const landing = snapPoint(m, pos + velocity * 0.32);
-        goal = landing;
-        if (Math.abs(velocity) > 400 && Math.abs(landing - pos) < 1) step(m, velocity > 0 ? 1 : -1);
-        mode = 'spring';
-        start();
-        return;
-      }
-      if (closeFocus()) return;
-      const [x, y] = localPoint(e);
-      const hit = instances.find(inst => x >= inst.x0 && x <= inst.x1 && y >= inst.y0 && y <= inst.y1);
-      if (!hit) return;
-      if (hit.index === activeIndex && Math.abs(goal - pos) < 2) {
-        callbacksRef.current.onSelect?.(hit.index, itemsRef.current[hit.index]);
-        if (s.focusOnClick) openFocus(hit.index);
-      } else {
-        const rel = (hit.x0 + hit.x1) / 2 - width / 2;
-        goal = snapPoint(m, pos + rel);
-        mode = 'spring';
-        if (s.focusOnClick) focus.pending = hit.index;
-        start();
-      }
-    };
-
-    const onPointerLeave = () => {
-      pointer.over = false;
-      dirty = true;
-      start();
-    };
-
-    const onPointerCancel = () => {
-      pointer.down = false;
-      pointer.dragging = false;
-      container.removeAttribute('data-dragging');
-      const s = settingsRef.current;
-      if (!s) return;
-      goal = snapPoint(metrics(s), pos);
-      mode = 'spring';
-      start();
-    };
-
-    const onWheel = (e: WheelEvent) => {
-      const s = settingsRef.current;
-      if (!s || e.ctrlKey) return;
-      let dx = e.deltaX;
-      let dy = e.deltaY;
-      if (e.shiftKey && Math.abs(dx) < Math.abs(dy)) {
-        dx = dy;
-        dy = 0;
-      }
-      const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? height : 1;
-      const horizontal = Math.abs(dx) > Math.abs(dy);
-      if (!horizontal && !s.captureWheel) return;
-      e.preventDefault();
-      skipIntro();
-      interactedAt = performance.now();
-      if (closeFocus()) return;
-      const delta = Math.max(-120, Math.min(120, (horizontal ? dx : dy) * unit));
-      goal += delta * 1.25;
-      mode = 'wheel';
-      wheelAt = performance.now();
-      start();
-    };
-
-    const onKeyDown = (e: KeyboardEvent) => {
-      const s = settingsRef.current;
-      if (!s) return;
-      const m = metrics(s);
-      if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-        e.preventDefault();
-        skipIntro();
-        closeFocus();
-        interactedAt = performance.now();
-        step(m, 1);
-      } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-        e.preventDefault();
-        skipIntro();
-        closeFocus();
-        interactedAt = performance.now();
-        step(m, -1);
-      } else if (e.key === 'Home') {
-        e.preventDefault();
-        closeFocus();
-        goTo(m, 0);
-      } else if (e.key === 'End') {
-        e.preventDefault();
-        closeFocus();
-        goTo(m, slots.length - 1);
-      } else if (e.key === 'Escape') {
-        if (closeFocus()) e.preventDefault();
-      } else if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        if (closeFocus() || activeIndex < 0) return;
-        callbacksRef.current.onSelect?.(activeIndex, itemsRef.current[activeIndex]);
-        if (s.focusOnClick) openFocus(activeIndex);
-      }
-    };
-
-    const onFocus = () => {
-      hasFocus = true;
-    };
-    const onBlur = () => {
-      hasFocus = false;
-    };
     const onVisibility = () => {
-      if (!document.hidden) start();
+      if (document.hidden) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        state.last = 0;
+      } else wake();
     };
 
-    const onScroll = () => {
-      dirty = true;
-      start();
-    };
+    const resize = new ResizeObserver(() => {
+      measure();
+      wake();
+    });
+    resize.observe(root);
 
-    if (!scrollDriven) {
-      container.addEventListener('pointerdown', onPointerDown);
-      container.addEventListener('pointermove', onPointerMove);
-      container.addEventListener('pointerup', onPointerUp);
-      container.addEventListener('pointerleave', onPointerLeave);
-      container.addEventListener('pointercancel', onPointerCancel);
-      container.addEventListener('wheel', onWheel, { passive: false });
-      container.addEventListener('keydown', onKeyDown);
-    } else {
-      window.addEventListener('scroll', onScroll, { passive: true });
-      progressSource?.addEventListener('carousel-progress', onScroll);
-    }
-    container.addEventListener('focus', onFocus);
-    container.addEventListener('blur', onBlur);
+    const io = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) wake();
+      else {
+        cancelAnimationFrame(raf);
+        raf = 0;
+        state.last = 0;
+      }
+    });
+    io.observe(root);
+
+    const onWheel = (event: WheelEvent) => {
+      const s = settingsRef.current;
+      if (!s.draggable) return;
+      const delta = Math.abs(event.deltaX) > Math.abs(event.deltaY) ? event.deltaX : 0;
+      if (!delta) return;
+      event.preventDefault();
+      const perPixel = 180 / (Math.PI * s.radius * state.fit);
+      state.target = null;
+      state.angle -= delta * perPixel * (s.layout.inward ? -1 : 1);
+      state.velocity = -delta * perPixel * (s.layout.inward ? -1 : 1) * 30;
+      state.holdUntil = performance.now() + 1600;
+      clearTimeout(state.wheelTimer);
+      state.wheelTimer = setTimeout(() => {
+        if (settingsRef.current.snap) state.target = nearest(state.angle + state.velocity * 0.12);
+        wake();
+      }, 140);
+      wake();
+    };
+    root.addEventListener('wheel', onWheel, { passive: false });
     document.addEventListener('visibilitychange', onVisibility);
 
-    const resizeObserver = new ResizeObserver(resize);
-    resizeObserver.observe(container);
-    const intersectionObserver = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      start();
-    });
-    intersectionObserver.observe(container);
-
-    engineRef.current = {
-      wake: () => {
-        dirty = true;
-        start();
-      },
-      setItems
-    };
-
-    resize();
-    setItems(itemsRef.current);
-    if (!slots.length) signalReady();
+    measure();
+    render(settingsRef.current, performance.now());
+    wake();
 
     return () => {
-      alive = false;
-      visible = false;
-      engineRef.current = null;
       cancelAnimationFrame(raf);
-      resizeObserver.disconnect();
-      intersectionObserver.disconnect();
-      container.removeEventListener('pointerdown', onPointerDown);
-      container.removeEventListener('pointermove', onPointerMove);
-      container.removeEventListener('pointerup', onPointerUp);
-      container.removeEventListener('pointerleave', onPointerLeave);
-      container.removeEventListener('pointercancel', onPointerCancel);
-      container.removeEventListener('wheel', onWheel);
-      container.removeEventListener('keydown', onKeyDown);
-      container.removeEventListener('focus', onFocus);
-      container.removeEventListener('blur', onBlur);
+      resize.disconnect();
+      io.disconnect();
+      clearTimeout(state.wheelTimer);
+      root.removeEventListener('wheel', onWheel);
       document.removeEventListener('visibilitychange', onVisibility);
-      window.removeEventListener('scroll', onScroll);
-      progressSource?.removeEventListener('carousel-progress', onScroll);
-      slots.forEach(slot => slot.dispose());
-      slots = [];
-      gl.getExtension('WEBGL_lose_context')?.loseContext();
-      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
     };
-  }, [scrollDriven, scrollProgressSource, scrollSpeed]);
+  }, []);
+
+  useLayoutEffect(() => {
+    measureRef.current();
+    wakeRef.current();
+  }, [radius, cardW, cardH, tiltValue, perspective, preset, captions, count]);
+
+  useEffect(() => {
+    wakeRef.current();
+  });
+
+  const focusIndex = useCallback((index: number) => {
+    const state = stateRef.current;
+    const s = settingsRef.current;
+    let target = -index * s.step;
+    target += 360 * Math.round((state.angle - target) / 360);
+    state.target = target;
+    state.holdUntil = performance.now() + 2800;
+    wakeRef.current();
+  }, []);
+
+  const stepBy = useCallback((delta: number) => {
+    const state = stateRef.current;
+    const s = settingsRef.current;
+    const base = state.target ?? Math.round(state.angle / s.step) * s.step;
+    state.target = base - delta * s.step * (s.layout.inward ? -1 : 1);
+    state.holdUntil = performance.now() + 2800;
+    wakeRef.current();
+  }, []);
+
+  const updatePointer = (event: React.PointerEvent<HTMLDivElement>) => {
+    const root = rootRef.current;
+    if (!root) return;
+    const rect = root.getBoundingClientRect();
+    const pointer = stateRef.current.pointer;
+    pointer.x = clamp(((event.clientX - rect.left) / rect.width) * 2 - 1, -1, 1);
+    pointer.y = clamp(((event.clientY - rect.top) / rect.height) * 2 - 1, -1, 1);
+  };
+
+  const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    const state = stateRef.current;
+    state.suppressClick = false;
+    if (!draggable || event.button !== 0) return;
+    state.press = {
+      id: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      angle: state.angle,
+      moved: false,
+      origin: 0,
+      samples: [{ time: performance.now(), angle: state.angle }]
+    };
+  };
+
+  const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const state = stateRef.current;
+    if (event.pointerType === 'mouse') {
+      state.pointer.inside = true;
+      updatePointer(event);
+    }
+    const press = state.press;
+    if (!press || press.id !== event.pointerId) {
+      wakeRef.current();
+      return;
+    }
+    const s = settingsRef.current;
+    const delta = s.axis === 'x' ? event.clientY - press.y : event.clientX - press.x;
+    const cross = s.axis === 'x' ? event.clientX - press.x : event.clientY - press.y;
+    if (!press.moved) {
+      if (Math.abs(delta) < DRAG_THRESHOLD) return;
+      if (Math.abs(cross) > Math.abs(delta) * 1.2 && event.pointerType !== 'mouse') {
+        state.press = null;
+        return;
+      }
+      press.moved = true;
+      press.origin = delta;
+      state.drag = true;
+      state.target = null;
+      state.velocity = 0;
+      setDragging(true);
+      try {
+        rootRef.current?.setPointerCapture(event.pointerId);
+      } catch {}
+    }
+    const perPixel = 180 / (Math.PI * s.radius * state.fit);
+    state.angle = press.angle + (delta - press.origin) * perPixel * (s.layout.inward ? -1 : 1);
+    const now = performance.now();
+    press.samples.push({ time: now, angle: state.angle });
+    while (press.samples.length > 2 && now - press.samples[0].time > 110) press.samples.shift();
+    wakeRef.current();
+  };
+
+  const releasePointer = (event: React.PointerEvent<HTMLDivElement>) => {
+    const state = stateRef.current;
+    const press = state.press;
+    if (!press || press.id !== event.pointerId) return;
+    state.press = null;
+    if (!press.moved) return;
+    state.drag = false;
+    setDragging(false);
+    state.suppressClick = true;
+    const s = settingsRef.current;
+    const first = press.samples[0];
+    const last = press.samples[press.samples.length - 1];
+    const span = (last.time - first.time) / 1000;
+    const velocity = span > 0.008 ? clamp((last.angle - first.angle) / span, -1400, 1400) : 0;
+    state.velocity = velocity;
+    if (Math.abs(velocity) > 60) state.dir = Math.sign(velocity);
+    const coasting = s.autoplay === 'drift' && !(s.pauseOnHover && state.hover && event.pointerType === 'mouse');
+    if (s.snap && !coasting) {
+      const tau = 0.18 + s.momentum * 1.5;
+      state.target = Math.round((state.angle + velocity * tau * 0.55) / s.step) * s.step;
+    }
+    wakeRef.current();
+  };
+
+  const handlePointerEnter = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.pointerType !== 'mouse') return;
+    stateRef.current.hover = true;
+    wakeRef.current();
+  };
+
+  const handlePointerLeave = (event: React.PointerEvent<HTMLDivElement>) => {
+    const state = stateRef.current;
+    if (event.pointerType === 'mouse') {
+      state.hover = false;
+      state.pointer.inside = false;
+    }
+    wakeRef.current();
+  };
+
+  const handleClick = (event: React.MouseEvent<HTMLDivElement>) => {
+    const state = stateRef.current;
+    if (state.suppressClick) {
+      state.suppressClick = false;
+      return;
+    }
+    const card = (event.target as HTMLElement).closest?.('[data-cc-index]');
+    if (!card) return;
+    const index = Number(card.getAttribute('data-cc-index'));
+    if (focusOnClick) focusIndex(index);
+    onItemClick?.(list[index], index);
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const forward = axis === 'x' ? 'ArrowDown' : 'ArrowRight';
+    const backward = axis === 'x' ? 'ArrowUp' : 'ArrowLeft';
+    if (event.key === forward) stepBy(1);
+    else if (event.key === backward) stepBy(-1);
+    else if (event.key === 'Home') focusIndex(0);
+    else if (event.key === 'End') focusIndex(count - 1);
+    else if (event.key === 'Enter' || event.key === ' ') onItemClick?.(list[activeRef.current], activeRef.current);
+    else return;
+    event.preventDefault();
+  };
 
   const current = list[active] || list[0];
   const label = current ? current.title || current.alt || `Image ${active + 1}` : '';
 
+  const renderTile = (item: CircularCarouselItem, tile: Tile, back: boolean, index: number) => {
+    const strip = back ? tile.total - 1 - tile.index : tile.index;
+    const first = strip === 0;
+    const last = strip === tile.total - 1;
+    const r = 'var(--cc-radius)';
+    const frameRadius =
+      axis === 'x'
+        ? `${first ? r : 0} ${first ? r : 0} ${last ? r : 0} ${last ? r : 0}`
+        : `${first ? r : 0} ${last ? r : 0} ${last ? r : 0} ${first ? r : 0}`;
+    const offset = back ? along - tile.end : tile.start;
+    const size = tile.size;
+    const box: React.CSSProperties =
+      axis === 'x'
+        ? { left: -cardW / 2, top: -size / 2, width: cardW, height: size }
+        : { left: -size / 2, top: -cardH / 2, width: size, height: cardH };
+    const photoStyle: React.CSSProperties =
+      axis === 'x'
+        ? { left: 0, top: -offset, width: cardW, height: cardH }
+        : { left: -offset, top: 0, width: cardW, height: cardH };
+    const flip = axis === 'x' ? ' rotateX(180deg)' : ' rotateY(180deg)';
+    const gone = leaving?.items[index];
+    return (
+      <div
+        key={`${back ? 'b' : 'f'}${tile.index}`}
+        className="absolute [-webkit-backface-visibility:hidden] [backface-visibility:hidden] [outline:1px_solid_transparent]"
+        style={{ ...box, transform: tile.move + (back ? flip : '') }}
+        aria-hidden="true"
+      >
+        <div
+          className="absolute left-0 top-0 w-full overflow-hidden"
+          style={{ height: axis === 'x' ? size : cardH, borderRadius: frameRadius }}
+        >
+          <img
+            className="pointer-events-none absolute block max-w-none select-none object-cover [-webkit-user-drag:none]"
+            src={item.src}
+            alt=""
+            draggable={false}
+            decoding="async"
+            style={photoStyle}
+          />
+          {gone && (
+            <img
+              key={`leaving-${leaving.id}`}
+              className="pointer-events-none absolute block max-w-none select-none object-cover [-webkit-user-drag:none] animate-[circular-carousel-leave_700ms_cubic-bezier(0.33,1,0.68,1)_both]"
+              src={gone.src}
+              alt=""
+              draggable={false}
+              decoding="async"
+              style={{ ...photoStyle, animationDelay: `${Math.round(leaving.delays[index])}ms` }}
+            />
+          )}
+          {back && <div className="pointer-events-none absolute inset-0 bg-black opacity-[var(--cc-inner)]" />}
+          <div className="pointer-events-none absolute inset-0 bg-[var(--cc-fade)] opacity-[var(--cc-depth,0)]" />
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div
-      ref={containerRef}
-      className={`relative h-full w-full touch-pan-y select-none overflow-hidden overscroll-contain outline-none [-webkit-tap-highlight-color:transparent] focus-visible:shadow-[inset_0_0_0_2px_rgba(225,224,218,0.55)] ${scrollDriven ? '' : 'cursor-grab data-[hover=open]:cursor-zoom-in data-[hover=close]:cursor-zoom-out data-[dragging]:cursor-grabbing'} ${className}`.trim()}
-      style={{ ...style, '--flex-carousel-half': `${Math.min(Math.max(cardHeight, 0.05), 1) * 50}%` } as CSSProperties}
+      ref={rootRef}
+      className={`group/cc relative h-full w-full touch-pan-y select-none overflow-hidden outline-none [-webkit-tap-highlight-color:transparent] focus-visible:shadow-[inset_0_0_0_2px_rgba(128,128,140,0.55)] data-[axis=x]:touch-pan-x data-[draggable]:cursor-grab data-[dragging]:cursor-grabbing ${className}`.trim()}
+      style={
+        {
+          ...style,
+          '--cc-fade': fadeColor,
+          '--cc-radius': `${Math.max(0, cornerRadius)}px`,
+          '--cc-inner': (1 - clamp(innerShade, 0, 1)).toFixed(3)
+        } as React.CSSProperties
+      }
       role="region"
       aria-roledescription="carousel"
       aria-label="Image carousel"
-      tabIndex={scrollDriven ? undefined : 0}
+      tabIndex={0}
+      data-axis={axis}
+      data-shape={shape}
+      data-ready={ready ? '' : undefined}
+      data-draggable={draggable ? '' : undefined}
+      data-dragging={dragging ? '' : undefined}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={releasePointer}
+      onPointerCancel={releasePointer}
+      onPointerEnter={handlePointerEnter}
+      onPointerLeave={handlePointerLeave}
+      onClick={handleClick}
+      onKeyDown={handleKeyDown}
     >
-      <style>{STYLE}</style>
-      {captions && current && revealed && (
+      <div
+        className="absolute inset-0"
+        style={MASKS[shape] ? { maskImage: MASKS[shape], WebkitMaskImage: MASKS[shape] } : undefined}
+      >
         <div
-          className="pointer-events-none absolute inset-x-0 top-[calc(50%_+_var(--flex-carousel-half)_*_var(--flex-carousel-lift,1)_+_22px)] flex flex-col items-center gap-1.5 px-4 text-center animate-[flex-carousel-reveal_900ms_ease_both] motion-reduce:animate-none"
+          ref={stageRef}
+          className="absolute inset-0 flex items-center justify-center opacity-0 transition-opacity duration-[450ms] ease-[ease] group-data-[ready]/cc:opacity-100 motion-reduce:transition-none"
+        >
+          <div ref={cameraRef} className="relative h-0 w-0 [transform-style:preserve-3d]">
+            <div ref={ringRef} className="absolute left-0 top-0 h-0 w-0 [transform-style:preserve-3d]">
+              {list.map((item, index) => (
+                <div
+                  key={index}
+                  ref={element => {
+                    cardRefs.current[index] = element;
+                  }}
+                  className="absolute left-0 top-0 h-0 w-0 [transform-style:preserve-3d]"
+                  data-cc-index={index}
+                  role="group"
+                  aria-roledescription="slide"
+                  aria-label={`${item.title || item.alt || `Image ${index + 1}`}, ${index + 1} of ${count}`}
+                >
+                  {tiles.map(tile => renderTile(item, tile, false, index))}
+                  {layout.backfaces && tiles.map(tile => renderTile(item, tile, true, index))}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+      {captions && current && (
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-[22px] flex flex-col items-center gap-1.5 px-4 text-center animate-[circular-carousel-reveal_900ms_ease_both] motion-reduce:animate-none"
           aria-hidden="true"
         >
           <span
             key={active}
-            className="flex max-w-full flex-col items-center text-[15px] font-medium leading-[1.35] animate-[flex-carousel-title_520ms_cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none"
+            className="flex max-w-full flex-col items-center text-[15px] font-medium leading-[1.35] animate-[circular-carousel-title_520ms_cubic-bezier(0.22,1,0.36,1)] motion-reduce:animate-none"
           >
             {current.title || current.alt}
-            {showSubtitle && current.subtitle && <span className="font-normal opacity-60">{current.subtitle}</span>}
+            {current.subtitle && <span className="font-normal opacity-60">{current.subtitle}</span>}
           </span>
-          {showCounter && <span
-            className="inline-flex items-center gap-[3px] text-[12px] leading-none tabular-nums opacity-50 transition-opacity duration-[400ms] data-[hidden]:opacity-0"
-            data-hidden={focusOpen ? '' : undefined}
-          >
+          <span className="inline-flex items-center gap-[3px] text-[12px] leading-none tabular-nums opacity-50">
             <Digits value={active + 1} />
             <span className="opacity-60">/</span>
-            <span>{String(list.length).padStart(2, '0')}</span>
-          </span>}
+            <span>{String(count).padStart(2, '0')}</span>
+          </span>
         </div>
       )}
-      <div className="sr-only" aria-live={scrollDriven ? 'off' : 'polite'} aria-atomic="true">
-        {`${label}, ${active + 1} of ${list.length}`}
+      <style>{STYLE}</style>
+      <div className="sr-only" aria-live="polite" aria-atomic="true">
+        {`${label}, ${active + 1} of ${count}`}
       </div>
     </div>
   );
 };
 
-export default FlexCarousel;
+export default CircularCarousel;

@@ -1,18 +1,20 @@
 ---
 import BookButton from './widgets/BookButton.astro';
+import Title from './widgets/Title.astro';
 ---
 
 <script is:inline>
   if (window.matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-    document.documentElement.classList.add('booking-reveal-pending');
+    document.documentElement.classList.add('booking-sweep-pending');
   }
 </script>
 <section id="booking" class="booking section-pad mb-40" aria-labelledby="booking-title">
+  <div class="booking__dark" aria-hidden="true"></div>
+  <div class="booking__sweep" aria-hidden="true"></div>
   <div class="booking__content wrap" data-reveal>
-    <p class="kicker" data-reveal-item>See you soon</p>
-    <h2 id="booking-title" class="display-title">Ready for a fresh cut?</h2>
+    <Title id="booking-title" class="display-title">Book your next appointment.</Title>
     <div class="booking__actions" data-reveal-item>
-      <div class="booking__primary"><BookButton href="tel:07492933396" mode="expanded" label="Call to book" /></div>
+      <div class="booking__primary"><BookButton mode="expanded" /></div>
       <p>No reservation needed</p>
     </div>
   </div>
@@ -20,12 +22,36 @@ import BookButton from './widgets/BookButton.astro';
 
 <style>
   .booking {
+    position: relative;
     padding-block: clamp(8rem, 15vw, 15rem);
-    padding-top: clamp(4rem, 7vw, 7rem);
+    background: white;
+    color: var(--color-surface);
   }
 
-  .booking :global(h2) { margin-block: 1rem 1.5rem; }
-  :global(html.booking-reveal-pending) #booking-title { visibility: hidden; }
+  .booking__dark {
+    position: absolute;
+    inset: 0;
+    background: var(--color-surface);
+    clip-path: inset(100% 0 0 0);
+    pointer-events: none;
+  }
+
+  :global(html.booking-sweep-pending) .booking__dark { clip-path: inset(0 0 0 0); }
+
+  .booking__sweep {
+    --sweep-top: 0%;
+    --sweep-bottom: 100%;
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    background: var(--color-primary);
+    clip-path: inset(var(--sweep-top) 0 var(--sweep-bottom) 0);
+    pointer-events: none;
+  }
+
+  .booking__content { position: relative; z-index: 1; text-align: center; }
+  .booking :global(h2) { margin-block: 0 1.5rem; font-family: var(--serif); }
+  .booking :global(.title__line) { margin-inline: auto; }
 
   .booking__actions {
     display: grid;
@@ -38,17 +64,14 @@ import BookButton from './widgets/BookButton.astro';
   }
 
   .booking__primary :global(.book-button) {
+    border-color: var(--color-surface);
+    background: transparent;
     color: var(--color-surface);
-    background: var(--color-primary);
   }
 
   .booking__primary :global(.book-button::before) { background: var(--color-surface); }
   .booking__primary :global(.book-button:hover),
-  .booking__primary :global(.book-button:focus-visible) { color: var(--color-primary); }
-
-  @media (min-width: 768px) {
-    .booking__content { text-align: center; }
-  }
+  .booking__primary :global(.book-button:focus-visible) { color: white; }
 
   @media (max-width: 560px) {
     .booking__actions { grid-template-columns: 1fr; }
@@ -56,30 +79,29 @@ import BookButton from './widgets/BookButton.astro';
 </style>
 
 <script>
-  import { gsap } from 'gsap';
-  import { SplitText } from 'gsap/SplitText';
+  import gsap from 'gsap';
   import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
-  gsap.registerPlugin(SplitText, ScrollTrigger);
+  gsap.registerPlugin(ScrollTrigger);
 
   gsap.matchMedia().add('(prefers-reduced-motion: no-preference)', () => {
-    const title = document.querySelector<HTMLElement>('#booking-title');
-    if (!title) return;
+    const section = document.querySelector<HTMLElement>('.booking');
+    const sweep = section?.querySelector<HTMLElement>('.booking__sweep');
+    const dark = section?.querySelector<HTMLElement>('.booking__dark');
+    if (!section || !sweep || !dark) return;
+    document.documentElement.classList.add('booking-sweep-pending');
 
-    SplitText.create(title, {
-      type: 'lines, words',
-      mask: 'lines',
-      onSplit(split) {
-        gsap.set(split.words, { yPercent: 100 });
-        return gsap.to(split.words, {
-          yPercent: 0,
-          duration: 0.8,
-          stagger: 0.1,
-          ease: 'power3.out',
-          scrollTrigger: { trigger: title, start: 'top 90%', once: true },
-        });
+    gsap.timeline({
+      scrollTrigger: {
+        trigger: section,
+        start: 'top bottom',
+        toggleActions: 'play none none reverse',
       },
-    });
-    document.documentElement.classList.remove('booking-reveal-pending');
+    })
+      .to(sweep, { '--sweep-bottom': '0%', duration: 1, ease: 'power3.inOut' })
+      .to(sweep, { '--sweep-top': '100%', duration: 1.5, ease: 'power3.inOut' }, 0.02)
+      .to(dark, { clipPath: 'inset(100% 0 0 0)', duration: 1.5, ease: 'power3.inOut' }, 0.02);
+
+    return () => document.documentElement.classList.remove('booking-sweep-pending');
   });
 </script>
